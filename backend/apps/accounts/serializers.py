@@ -2,7 +2,7 @@
 from django.contrib.auth.models import Group
 from rest_framework import serializers
 
-from .roles import ALL_ROLES, get_user_role_names
+from .roles import ALL_ROLES, VIEWER, get_user_role_names
 
 User = get_user_model()
 
@@ -46,4 +46,26 @@ class UserRoleUpdateSerializer(serializers.Serializer):
 class RoleSerializer(serializers.Serializer):
     name = serializers.CharField()
     description = serializers.CharField()
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, min_length=8, style={"input_type": "password"})
+
+    class Meta:
+        model = User
+        fields = ["username", "email", "first_name", "last_name", "password"]
+        extra_kwargs = {
+            "email": {"required": True},
+            "first_name": {"required": True},
+            "last_name": {"required": True},
+        }
+
+    def create(self, validated_data):
+        password = validated_data.pop("password")
+        user = User(is_active=True, **validated_data)
+        user.set_password(password)
+        user.save()
+        group, _ = Group.objects.get_or_create(name=VIEWER)
+        user.groups.add(group)
+        return user
 

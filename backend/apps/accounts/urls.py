@@ -8,6 +8,7 @@ router.register(r"users", views.UserAdminViewSet, basename="user-admin")
 
 urlpatterns = [
     path("", views.index, name="accounts-index"),
+    path("register/", views.register, name="accounts-register"),
     path("token/", TokenObtainPairView.as_view(), name="token-obtain-pair"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path("token/verify/", TokenVerifyView.as_view(), name="token-verify"),

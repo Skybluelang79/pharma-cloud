@@ -28,6 +28,8 @@ $expiringCount = ($expiring['ok'] && isset($expiring['data']['count'])) ? (int)$
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Pharma Cloud operations dashboard with inventory and compliance alerts.">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
   <title>Dashboard - <?php echo htmlspecialchars($config['app_name']); ?></title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -42,28 +44,28 @@ $expiringCount = ($expiring['ok'] && isset($expiring['data']['count'])) ? (int)$
         <div class="row g-3 mb-4">
           <div class="col-sm-6 col-xl-3">
             <div class="card h-100"><div class="card-body">
-              <div class="text-muted small">Total Products</div>
+              <div class="d-flex justify-content-between align-items-start"><span class="text-muted small">Total Products</span><i class="bi bi-capsule text-teal" aria-hidden="true"></i></div>
               <div class="stat-value"><?php echo count_results($products) ?? '—'; ?></div>
               <div class="small text-muted">Medicine & drug catalog</div>
             </div></div>
           </div>
           <div class="col-sm-6 col-xl-3">
             <div class="card h-100"><div class="card-body">
-              <div class="text-muted small">Active Batches</div>
+              <div class="d-flex justify-content-between align-items-start"><span class="text-muted small">Active Batches</span><i class="bi bi-boxes text-teal" aria-hidden="true"></i></div>
               <div class="stat-value"><?php echo count_results($batches) ?? '—'; ?></div>
               <div class="small text-muted">Batch/lot records</div>
             </div></div>
           </div>
           <div class="col-sm-6 col-xl-3">
             <div class="card h-100"><div class="card-body">
-              <div class="text-muted small">Low Stock Items</div>
+              <div class="d-flex justify-content-between align-items-start"><span class="text-muted small">Low Stock Items</span><i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i></div>
               <div class="stat-value text-warning"><?php echo count_results($lowStock) ?? '—'; ?></div>
               <div class="small text-muted">At or below reorder level</div>
             </div></div>
           </div>
           <div class="col-sm-6 col-xl-3">
             <div class="card h-100"><div class="card-body">
-              <div class="text-muted small">Expiring (30 days)</div>
+              <div class="d-flex justify-content-between align-items-start"><span class="text-muted small">Expiring (30 days)</span><i class="bi bi-hourglass-split text-danger" aria-hidden="true"></i></div>
               <div class="stat-value text-danger"><?php echo $expiringCount ?? '—'; ?></div>
               <div class="small text-muted">Expiry monitoring / FEFO priority</div>
             </div></div>

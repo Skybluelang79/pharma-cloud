@@ -1,3 +1,6 @@
+from django.contrib.auth import get_user_model
+
+
 def test_token_obtain_and_me(auth_client, pharmacist_user):
     client, tokens = auth_client(pharmacist_user)
 
@@ -82,3 +85,33 @@ def test_logout_blacklists_refresh_token(auth_client, pharmacist_user, anonymous
     )
 
     assert reused.status_code == 401
+
+
+def test_register_creates_viewer_account(anonymous_client, db):
+    username = "new.viewer@example.com"
+    response = anonymous_client.post(
+        "/api/accounts/register/",
+        {
+            "username": username,
+            "email": username,
+            "first_name": "New",
+            "last_name": "Viewer",
+            "password": "ViewerPass123!",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    user = get_user_model().objects.get(username=username)
+    assert user.check_password("ViewerPass123!")
+    assert "Viewer" in [group.name for group in user.groups.all()]
+
+    tokens = anonymous_client.post(
+        "/api/accounts/token/",
+        {"username": username, "password": "ViewerPass123!"},
+        format="json",
+    )
+    assert tokens.status_code == 200
+    anonymous_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens.json()['access']}")
+    me = anonymous_client.get("/api/accounts/me/")
+    assert "Viewer" in me.json()["roles"]

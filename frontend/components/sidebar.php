@@ -1,39 +1,47 @@
 <?php
 $modules = [
-  ['href' => '/dashboard.php', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'module' => 'dashboard'],
-  ['href' => '/inventory/', 'label' => 'Inventory', 'icon' => 'bi-box-seam', 'module' => 'inventory'],
-  ['href' => '/quality/', 'label' => 'Quality (QMS)', 'icon' => 'bi-shield-check', 'module' => 'quality'],
-  ['href' => '/regulatory/', 'label' => 'Regulatory', 'icon' => 'bi-file-earmark-text', 'module' => 'regulatory'],
-  ['href' => '/manufacturing/', 'label' => 'Manufacturing', 'icon' => 'bi-gear-wide-connected', 'module' => 'manufacturing'],
-  ['href' => '/clinical/', 'label' => 'Clinical', 'icon' => 'bi-clipboard2-pulse', 'module' => 'clinical'],
-  ['href' => '/distribution/', 'label' => 'Distribution', 'icon' => 'bi-truck', 'module' => 'distribution'],
-  ['href' => '/documents/', 'label' => 'Documents', 'icon' => 'bi-folder2-open', 'module' => 'documents'],
-  ['href' => '/crm/', 'label' => 'CRM & Sales', 'icon' => 'bi-people', 'module' => 'crm'],
-  ['href' => '/audit/', 'label' => 'Audit', 'icon' => 'bi-journal-check', 'module' => 'audit'],
-  ['href' => '/notifications/', 'label' => 'Notifications', 'icon' => 'bi-bell', 'module' => 'notifications'],
+  ['section' => 'Overview', 'href' => '/dashboard.php', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'module' => 'dashboard'],
+  ['section' => 'Operations', 'href' => '/inventory/', 'label' => 'Inventory', 'icon' => 'bi-box-seam', 'module' => 'inventory'],
+  ['section' => 'Operations', 'href' => '/quality/', 'label' => 'Quality (QMS)', 'icon' => 'bi-shield-check', 'module' => 'quality'],
+  ['section' => 'Operations', 'href' => '/regulatory/', 'label' => 'Regulatory', 'icon' => 'bi-file-earmark-text', 'module' => 'regulatory'],
+  ['section' => 'Operations', 'href' => '/manufacturing/', 'label' => 'Manufacturing', 'icon' => 'bi-gear-wide-connected', 'module' => 'manufacturing'],
+  ['section' => 'Operations', 'href' => '/clinical/', 'label' => 'Clinical', 'icon' => 'bi-clipboard2-pulse', 'module' => 'clinical'],
+  ['section' => 'Operations', 'href' => '/distribution/', 'label' => 'Distribution', 'icon' => 'bi-truck', 'module' => 'distribution'],
+  ['section' => 'Intelligence', 'href' => '/documents/', 'label' => 'Documents', 'icon' => 'bi-folder2-open', 'module' => 'documents'],
+  ['section' => 'Intelligence', 'href' => '/crm/', 'label' => 'CRM & Sales', 'icon' => 'bi-people', 'module' => 'crm'],
+  ['section' => 'Intelligence', 'href' => '/audit/', 'label' => 'Audit', 'icon' => 'bi-journal-check', 'module' => 'audit'],
+  ['section' => 'Intelligence', 'href' => '/notifications/', 'label' => 'Notifications', 'icon' => 'bi-bell', 'module' => 'notifications'],
 ];
 $current = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
+$currentSection = null;
 ?>
-<aside class="sidebar d-flex flex-column p-3">
-  <a href="/dashboard.php" class="d-flex align-items-center mb-3 text-white text-decoration-none">
-    <span class="fs-4 fw-bold">Pharma Cloud</span>
+<aside id="appSidebar" class="sidebar d-flex flex-column p-3">
+  <a href="/dashboard.php" class="sidebar-brand mb-3">
+    <img src="/assets/img/logo.svg" alt="Pharma Cloud">
   </a>
-  <hr class="border-secondary">
+  <hr class="border-secondary opacity-25">
   <ul class="nav nav-pills flex-column mb-auto gap-1">
     <?php foreach ($modules as $m): ?>
       <?php if (function_exists('can_access_module') && !can_access_module($m['module'])) continue; ?>
-      <?php $active = ($current === $m['href'] || ($m['href'] !== '/dashboard.php' && str_starts_with($current, rtrim($m['href'], '/')))) ? 'active' : 'text-white'; ?>
+      <?php if ($currentSection !== $m['section']): $currentSection = $m['section']; ?>
+        <li class="sidebar-section" role="presentation"><?php echo htmlspecialchars($currentSection); ?></li>
+      <?php endif; ?>
+      <?php $active = ($current === $m['href'] || ($m['href'] !== '/dashboard.php' && str_starts_with($current, rtrim($m['href'], '/')))); ?>
       <li class="nav-item">
-        <a href="<?php echo htmlspecialchars($m['href']); ?>" class="nav-link <?php echo $active; ?>">
-          <i class="bi <?php echo htmlspecialchars($m['icon']); ?> me-2"></i><?php echo htmlspecialchars($m['label']); ?>
+        <a href="<?php echo htmlspecialchars($m['href']); ?>" class="nav-link <?php echo $active ? 'active' : 'text-white'; ?>" <?php echo $active ? 'aria-current="page"' : ''; ?>>
+          <i class="bi <?php echo htmlspecialchars($m['icon']); ?>" aria-hidden="true"></i><?php echo htmlspecialchars($m['label']); ?>
         </a>
       </li>
     <?php endforeach; ?>
   </ul>
-  <hr class="border-secondary">
-  <div class="small text-light opacity-75">Enterprise · Compliance · Operations</div>
-  <?php if (function_exists('user_primary_role') && user_primary_role()): ?>
-    <div class="small text-info mt-1">Role: <?php echo htmlspecialchars(user_primary_role()); ?></div>
-  <?php endif; ?>
+  <div class="sidebar-footer">
+    <div class="d-flex align-items-center gap-2 mb-1">
+      <span class="badge text-bg-success rounded-circle p-1" aria-hidden="true"></span>
+      <span class="small fw-semibold text-white">Secure workspace</span>
+    </div>
+    <div class="small">Enterprise · Compliance · Operations</div>
+    <?php if (function_exists('user_primary_role') && user_primary_role()): ?>
+      <div class="small text-info mt-1">Role: <?php echo htmlspecialchars(user_primary_role()); ?></div>
+    <?php endif; ?>
+  </div>
 </aside>
-

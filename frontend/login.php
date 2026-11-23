@@ -33,6 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sign in to your Pharma Cloud enterprise workspace.">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
   <title>Login - <?php echo htmlspecialchars($config['app_name']); ?></title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -43,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="card auth-card">
       <div class="card-body p-4 p-md-5">
         <div class="mb-4 text-center">
-          <div class="brand-mark fs-3">Pharma Cloud</div>
+          <img class="auth-logo" src="/assets/img/logo.svg" alt="Pharma Cloud">
           <div class="text-muted">Enterprise management · Compliance · Operations</div>
         </div>
         <h1 class="h4 mb-1">Sign in</h1>
@@ -65,9 +67,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="small text-muted">
           <i class="bi bi-shield-lock me-1"></i> Authentication via Django REST API (JWT/OAuth2-ready). MFA and RBAC enforced by backend policies.
         </div>
+        <div class="small text-muted text-center mt-3">
+          Need an account? <a href="/signup.php">Create one</a>
+        </div>
       </div>
     </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/assets/js/app.js"></script>
 </body>
 </html>

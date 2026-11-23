@@ -107,7 +107,7 @@ function user_primary_role(): ?string
 function is_read_only_user(): bool
 {
     $roles = user_roles();
-    return $roles && count(array_diff($roles, ['Auditor'])) === 0;
+    return $roles && count(array_diff($roles, ['Auditor', 'Viewer'])) === 0;
 }
 
 function can_access_module(string $module): bool
@@ -118,17 +118,17 @@ function can_access_module(string $module): bool
     $access = [
         'accounts' => ['Super Admin', 'Company Admin'],
         'organizations' => ['Super Admin', 'Company Admin'],
-        'inventory' => ['Super Admin', 'Company Admin', 'Pharmacist', 'Warehouse Manager'],
-        'quality' => ['Super Admin', 'Company Admin', 'Quality Manager'],
-        'regulatory' => ['Super Admin', 'Company Admin', 'Regulatory Officer'],
-        'manufacturing' => ['Super Admin', 'Company Admin', 'Production Manager'],
-        'clinical' => ['Super Admin', 'Company Admin', 'Clinical Researcher'],
-        'distribution' => ['Super Admin', 'Company Admin', 'Warehouse Manager'],
-        'documents' => ['Super Admin', 'Company Admin', 'Quality Manager', 'Regulatory Officer', 'Production Manager'],
-        'crm' => ['Super Admin', 'Company Admin', 'Sales Representative'],
-        'audit' => ['Super Admin', 'Company Admin', 'Auditor'],
-        'notifications' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor'],
-        'dashboard' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor'],
+        'inventory' => ['Super Admin', 'Company Admin', 'Pharmacist', 'Warehouse Manager', 'Viewer'],
+        'quality' => ['Super Admin', 'Company Admin', 'Quality Manager', 'Viewer'],
+        'regulatory' => ['Super Admin', 'Company Admin', 'Regulatory Officer', 'Viewer'],
+        'manufacturing' => ['Super Admin', 'Company Admin', 'Production Manager', 'Viewer'],
+        'clinical' => ['Super Admin', 'Company Admin', 'Clinical Researcher', 'Viewer'],
+        'distribution' => ['Super Admin', 'Company Admin', 'Warehouse Manager', 'Viewer'],
+        'documents' => ['Super Admin', 'Company Admin', 'Quality Manager', 'Regulatory Officer', 'Production Manager', 'Viewer'],
+        'crm' => ['Super Admin', 'Company Admin', 'Sales Representative', 'Viewer'],
+        'audit' => ['Super Admin', 'Company Admin', 'Auditor', 'Viewer'],
+        'notifications' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor','Viewer'],
+        'dashboard' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor','Viewer'],
     ];
     $allowed = $access[$module] ?? [];
     foreach ($roles as $r) {

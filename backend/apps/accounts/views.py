@@ -8,7 +8,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .permissions import IsAdminOrCompanyAdmin, ModuleRolePermission
 from .roles import ALL_ROLES
-from .serializers import RoleSerializer, UserRoleUpdateSerializer, UserSerializer
+from .serializers import RegisterSerializer, RoleSerializer, UserRoleUpdateSerializer, UserSerializer
 
 User = get_user_model()
 
@@ -23,13 +23,27 @@ ROLE_DESCRIPTIONS = {
     "Clinical Researcher": "Clinical studies",
     "Sales Representative": "CRM and customer records",
     "Auditor": "Read-only audit access",
+    "Viewer": "Read-only access across operational modules",
 }
 
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def index(request):
-    return Response({"app": "accounts", "status": "ready", "endpoints": ["/token/", "/token/refresh/", "/me/", "/roles/", "/users/"]})
+    return Response({"app": "accounts", "status": "ready", "endpoints": ["/register/", "/token/", "/token/refresh/", "/me/", "/roles/", "/users/"]})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def register(request):
+    serializer = RegisterSerializer(data=request.data)
+    if serializer.is_valid():
+        user = serializer.save()
+        return Response(
+            {"detail": "Account created.", "user": UserSerializer(user).data},
+            status=status.HTTP_201_CREATED,
+        )
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(["GET"])

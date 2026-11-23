@@ -10,6 +10,7 @@ WAREHOUSE_MANAGER = "Warehouse Manager"
 CLINICAL_RESEARCHER = "Clinical Researcher"
 SALES_REPRESENTATIVE = "Sales Representative"
 AUDITOR = "Auditor"
+VIEWER = "Viewer"
 
 ALL_ROLES = [
     SUPER_ADMIN,
@@ -22,26 +23,30 @@ ALL_ROLES = [
     CLINICAL_RESEARCHER,
     SALES_REPRESENTATIVE,
     AUDITOR,
+    VIEWER,
 ]
+
 
 # module -> list of roles allowed (rw unless role is read-only globally/module-specific)
 # "*" means all modules. Auditor is read-only on audit only per spec.
 MODULE_ACCESS = {
+    "dashboard": ALL_ROLES,
     "accounts": [SUPER_ADMIN, COMPANY_ADMIN],
     "organizations": [SUPER_ADMIN, COMPANY_ADMIN],
-    "inventory": [SUPER_ADMIN, COMPANY_ADMIN, PHARMACIST, WAREHOUSE_MANAGER],
-    "quality": [SUPER_ADMIN, COMPANY_ADMIN, QUALITY_MANAGER],
-    "regulatory": [SUPER_ADMIN, COMPANY_ADMIN, REGULATORY_OFFICER],
-    "manufacturing": [SUPER_ADMIN, COMPANY_ADMIN, PRODUCTION_MANAGER],
-    "clinical": [SUPER_ADMIN, COMPANY_ADMIN, CLINICAL_RESEARCHER],
-    "distribution": [SUPER_ADMIN, COMPANY_ADMIN, WAREHOUSE_MANAGER],
-    "documents": [SUPER_ADMIN, COMPANY_ADMIN, QUALITY_MANAGER, REGULATORY_OFFICER, PRODUCTION_MANAGER],
-    "crm": [SUPER_ADMIN, COMPANY_ADMIN, SALES_REPRESENTATIVE],
-    "audit": [SUPER_ADMIN, COMPANY_ADMIN, AUDITOR],
+    "inventory": [SUPER_ADMIN, COMPANY_ADMIN, PHARMACIST, WAREHOUSE_MANAGER, VIEWER],
+    "quality": [SUPER_ADMIN, COMPANY_ADMIN, QUALITY_MANAGER, VIEWER],
+    "regulatory": [SUPER_ADMIN, COMPANY_ADMIN, REGULATORY_OFFICER, VIEWER],
+    "manufacturing": [SUPER_ADMIN, COMPANY_ADMIN, PRODUCTION_MANAGER, VIEWER],
+    "clinical": [SUPER_ADMIN, COMPANY_ADMIN, CLINICAL_RESEARCHER, VIEWER],
+    "distribution": [SUPER_ADMIN, COMPANY_ADMIN, WAREHOUSE_MANAGER, VIEWER],
+    "documents": [SUPER_ADMIN, COMPANY_ADMIN, QUALITY_MANAGER, REGULATORY_OFFICER, PRODUCTION_MANAGER, VIEWER],
+    "crm": [SUPER_ADMIN, COMPANY_ADMIN, SALES_REPRESENTATIVE, VIEWER],
+    "audit": [SUPER_ADMIN, COMPANY_ADMIN, AUDITOR, VIEWER],
     "notifications": ALL_ROLES,
 }
 
-READ_ONLY_ROLES = {AUDITOR}
+READ_ONLY_ROLES = {AUDITOR, VIEWER}
+
 
 
 def get_user_role_names(user):
@@ -72,13 +77,13 @@ def has_module_access(user, module, method="GET"):
     roles = get_user_role_names(user)
     if not roles:
         return False
-    # Auditor: read-only access limited to audit module
-    if set(roles).issubset(READ_ONLY_ROLES):
-        if method.upper() not in ("GET", "HEAD", "OPTIONS"):
-            return False
-        return module == "audit"
+    role_set = set(roles)
+    safe_method = method.upper() in ("GET", "HEAD", "OPTIONS")
+    if role_set.issubset({AUDITOR}):
+        return safe_method and module == "audit"
+    if role_set.issubset(READ_ONLY_ROLES):
+        return safe_method and VIEWER in MODULE_ACCESS.get(module, [])
     allowed = MODULE_ACCESS.get(module, [])
     if any(r in allowed for r in roles):
-        # any non-read-only role grants write where allowed
         return True
     return False

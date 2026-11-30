@@ -113,6 +113,32 @@ docker build -f infrastructure/docker/Dockerfile.backend --target production -t 
 
 In `requirements/prod.txt`, `gunicorn` is used by that stage. `whitenoise`, `sentry-sdk` and `dj-database-url` are optional add-ons only; they are not wired into `config/settings.py` yet.
 
+## Free deployment: Oracle Cloud Always Free
+
+An Always Free Ampere A1 VM (2 OCPUs, 12 GB RAM) can run the full Compose stack, including PostgreSQL, Redis, MinIO, Celery and Caddy for automatic TLS. Create an Ubuntu ARM VM in your home region, open ports 80 and 443, and point a DNS name at the VM. Then run:
+
+```bash
+export DOMAIN=pharma.example.com
+export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+export MINIO_ROOT_USER=pharmacloud-minio
+export MINIO_ROOT_PASSWORD="$(openssl rand -hex 24)"
+export DJANGO_SECRET_KEY="$(openssl rand -hex 32)"
+bash deploy/oracle-cloud/setup.sh
+```
+
+The script installs Docker if needed, clones or updates `main` in `/opt/pharma-cloud`, writes the ignored `.env` files, starts `docker-compose.yml` plus `deploy/oracle-cloud/docker-compose.prod.yml`, then runs migrations and `collectstatic`. `SECURE_SSL_REDIRECT=False` is set because Caddy terminates TLS; secure cookies, HSTS and production validation remain enabled. Oracle may reclaim idle instances, and free Arm capacity is not guaranteed in every region.
+
+## Free deployment: Render
+
+`render.yaml` is a Render Blueprint that creates the API and PHP UI as free Docker web services, a free Key Value instance for Redis/Celery, and a free 1 GB PostgreSQL database. Connect the repository as a Blueprint in Render and supply the prompted values:
+
+- `CORS_ALLOWED_ORIGINS`: `https://pharma-cloud-ui.onrender.com`
+- `API_BASE_URL`: `https://pharma-cloud-api.onrender.com/api`
+- `S3_ENDPOINT_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`: an S3-compatible provider (for example Cloudflare R2 free tier)
+- `S3_REGION_NAME`: `auto` for R2, or the provider region
+
+Render free web services sleep after 15 minutes idle and wake in about a minute. Free Postgres expires after 30 days and free services have no persistent disk. Workers and cron jobs are paid, so the Blueprint omits the Celery worker and beat. After the first deploy, run `python manage.py migrate --noinput` from the Render Shell whenever migrations change. `SECURE_SSL_REDIRECT=False` is set because Render terminates TLS.
+
 ## API and authentication
 
 Top-level routes from `backend/config/urls.py`:

@@ -6,6 +6,7 @@ require_module_access('distribution');
 $config = app_config(); $pageTitle = 'Distribution - Product Recalls'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'recall_number' => trim($_POST['recall_number'] ?? ''),
         'product' => $_POST['product'] ?? null,
@@ -62,7 +63,7 @@ $productList = api_list($products); $batchList = api_list($batches); $rows = api
         <td><div><?php echo htmlspecialchars($r['product_name']??(string)($r['product']??'')); ?></div><div class="small text-muted"><?php echo htmlspecialchars($r['batch_number']??''); ?></div></td>
         <td><span class="badge <?php echo ($r['severity']??'')==='class_i'?'text-bg-danger':'text-bg-warning'; ?>"><?php echo htmlspecialchars($r['severity']??''); ?></span></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['initiated_date']??'â€”'); ?></td><td><?php echo !empty($r['regulatory_notified'])?'Yes':'No'; ?></td>
+        <td><?php echo htmlspecialchars($r['initiated_date']??'—'); ?></td><td><?php echo !empty($r['regulatory_notified'])?'Yes':'No'; ?></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>
   </div>

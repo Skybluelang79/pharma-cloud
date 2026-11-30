@@ -1,5 +1,4 @@
-﻿from datetime import date
-from decimal import Decimal
+﻿from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import F, Sum, Value
@@ -7,6 +6,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from apps.accounts.permissions import ModuleRolePermission
 from apps.accounts.roles import PHARMACIST, WAREHOUSE_MANAGER
@@ -14,6 +14,7 @@ from apps.notifications.services import notify_roles
 from rest_framework.response import Response
 
 from .models import Batch, Product, StockMovement, Warehouse
+from .services import apply_stock_movement
 from .serializers import (
     BatchSerializer,
     ProductSerializer,
@@ -38,6 +39,17 @@ def index(request):
     )
 
 
+def _days_param(request, default=30):
+    raw = request.query_params.get("days", default)
+    try:
+        days = int(raw)
+    except (TypeError, ValueError):
+        raise ValidationError({"days": "days must be a non-negative integer."})
+    if days < 0 or days > 3650:
+        raise ValidationError({"days": "days must be between 0 and 3650."})
+    return days
+
+
 class ProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductSerializer
     permission_classes = [IsAuthenticated, ModuleRolePermission]
@@ -45,7 +57,9 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Product.objects.select_related("organization").all()
-        qs = qs.annotate(total_on_hand=Sum("batches__quantity_on_hand"))
+        qs = qs.annotate(
+            total_on_hand=Coalesce(Sum("batches__quantity_on_hand"), Value(Decimal("0")))
+        )
         barcode = self.request.query_params.get("barcode")
         if barcode:
             qs = qs.filter(barcode=barcode)
@@ -63,9 +77,9 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="alerts")
     def alerts(self, request):
-        days = int(request.query_params.get("days", 30))
-        today = date.today()
-        cutoff = today.fromordinal(today.toordinal() + max(days, 0))
+        days = _days_param(request)
+        today = timezone.localdate()
+        cutoff = today.fromordinal(today.toordinal() + days)
         low_stock = self.get_queryset().filter(total_on_hand__lte=F("reorder_level"))
         expiring = Batch.objects.select_related("product", "warehouse").filter(
             expiry_date__lte=cutoff, status__in=["quarantine", "released"], quantity_on_hand__gt=0
@@ -120,9 +134,9 @@ class BatchViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="expiring")
     def expiring(self, request):
-        days = int(request.query_params.get("days", 30))
-        today = date.today()
-        cutoff = today.fromordinal(today.toordinal() + max(days, 0))
+        days = _days_param(request)
+        today = timezone.localdate()
+        cutoff = today.fromordinal(today.toordinal() + days)
         qs = self.get_queryset().filter(
             expiry_date__lte=cutoff, status__in=["quarantine", "released"], quantity_on_hand__gt=0
         ).order_by("expiry_date")
@@ -152,19 +166,15 @@ class StockMovementViewSet(viewsets.ModelViewSet):
 
     @transaction.atomic
     def perform_create(self, serializer):
-        movement = serializer.save(performed_by=self.request.user if self.request.user.is_authenticated else None)
+        validated = dict(serializer.validated_data)
+        destination_batch = validated.pop("destination_batch", None)
+        movement = apply_stock_movement(
+            destination_batch=destination_batch,
+            performed_by=self.request.user if self.request.user.is_authenticated else None,
+            **validated,
+        )
+        serializer.instance = movement
         batch = movement.batch
-        mtype = movement.movement_type
-        qty = movement.quantity
-        if mtype in ("receipt", "transfer_in", "return", "adjustment"):
-            batch.quantity_on_hand = (batch.quantity_on_hand or 0) + qty
-        elif mtype in ("issue", "transfer_out", "disposal"):
-            batch.quantity_on_hand = (batch.quantity_on_hand or 0) - qty
-        if batch.quantity_on_hand < 0:
-            batch.quantity_on_hand = 0
-        if batch.quantity_on_hand == 0 and batch.status == "released":
-            batch.status = "depleted"
-        batch.save(update_fields=["quantity_on_hand", "status", "updated_at"])
 
         low_stock = Product.objects.filter(id=batch.product_id, is_active=True, reorder_level__gt=0).annotate(
             stock=Coalesce(Sum("batches__quantity_on_hand"), Value(Decimal("0")))

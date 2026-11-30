@@ -1,7 +1,11 @@
-﻿from rest_framework import viewsets
+﻿from django.db import transaction
+from rest_framework import viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from apps.accounts.permissions import ModuleRolePermission
+from apps.inventory.services import apply_stock_movement
+from apps.organizations.workflow import ImmutableRecordMixin
 from rest_framework.response import Response
 
 from .models import BatchManufacturingRecord, BillOfMaterials, BOMItem, Equipment, MaterialIssue, ProductionOrder
@@ -50,9 +54,10 @@ class EquipmentViewSet(viewsets.ModelViewSet):
     module_name = "manufacturing"
 
 
-class ProductionOrderViewSet(viewsets.ModelViewSet):
+class ProductionOrderViewSet(ImmutableRecordMixin, viewsets.ModelViewSet):
     queryset = ProductionOrder.objects.select_related("product", "bom", "organization", "assigned_to").all()
     serializer_class = ProductionOrderSerializer
+    immutable_states = ("completed", "cancelled")
     permission_classes = [IsAuthenticated, ModuleRolePermission]
     module_name = "manufacturing"
 
@@ -67,9 +72,10 @@ class ProductionOrderViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(order).data)
 
 
-class BatchManufacturingRecordViewSet(viewsets.ModelViewSet):
+class BatchManufacturingRecordViewSet(ImmutableRecordMixin, viewsets.ModelViewSet):
     queryset = BatchManufacturingRecord.objects.select_related("production_order", "product", "batch", "prepared_by", "reviewed_by").all()
     serializer_class = BatchManufacturingRecordSerializer
+    immutable_states = ("approved", "released", "rejected")
     permission_classes = [IsAuthenticated, ModuleRolePermission]
     module_name = "manufacturing"
 
@@ -92,13 +98,29 @@ class BatchManufacturingRecordViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(bmr).data)
 
 
-class MaterialIssueViewSet(viewsets.ModelViewSet):
+class MaterialIssueViewSet(ImmutableRecordMixin, viewsets.ModelViewSet):
     queryset = MaterialIssue.objects.select_related("production_order", "material_product", "batch", "issued_by").all()
     serializer_class = MaterialIssueSerializer
     permission_classes = [IsAuthenticated, ModuleRolePermission]
     module_name = "manufacturing"
 
+    def is_final(self, instance):
+        return True
+
+    @transaction.atomic
     def perform_create(self, serializer):
+        validated = dict(serializer.validated_data)
+        batch = validated.get("batch")
+        if batch is None:
+            raise ValidationError({"batch": "A batch is required to issue material from inventory."})
+        apply_stock_movement(
+            batch=batch,
+            movement_type="issue",
+            quantity=validated["quantity_issued"],
+            from_warehouse=batch.warehouse,
+            performed_by=self.request.user if self.request.user.is_authenticated else None,
+            reference=f"Material issue - {validated['production_order'].order_number}",
+        )
         serializer.save(issued_by=self.request.user if self.request.user.is_authenticated else None)
 
 

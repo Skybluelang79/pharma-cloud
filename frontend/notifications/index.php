@@ -7,6 +7,7 @@ $pageTitle = 'Notifications';
 $token = $_SESSION['access_token'] ?? null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? '';
     if ($action === 'mark_all_read') {
         api_request('POST', '/notifications/mark-all-read/', [], $token);
@@ -28,6 +29,17 @@ function h($value): string
 {
     return htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
 }
+
+function notification_safe_link($value): ?string
+{
+    if (!is_string($value) || $value === '' || preg_match('/[\x00-\x1F\x7F]/', $value)) {
+        return null;
+    }
+    if (!str_starts_with($value, '/') || str_starts_with($value, '//') || str_contains($value, '\\')) {
+        return null;
+    }
+    return $value;
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -46,7 +58,7 @@ function h($value): string
     <div class="d-flex gap-2">
       <a class="btn btn-sm btn-outline-secondary" href="/notifications/"><?php echo ($scope === '') ? 'All' : 'Show all'; ?></a>
       <a class="btn btn-sm btn-outline-secondary" href="/notifications/?scope=unread">Unread</a>
-      <form method="post"><?php echo csrf_field(); ?><input type="hidden" name="action" value="mark_all_read"><button class="btn btn-sm btn-teal">Mark all read</button></form>
+      <?php if (!is_read_only_user()): ?><form method="post"><?php echo csrf_field(); ?><input type="hidden" name="action" value="mark_all_read"><button class="btn btn-sm btn-teal">Mark all read</button></form><?php endif; ?>
     </div>
   </div>
   <?php if (!$resp['ok']): ?><div class="alert alert-warning py-2"><?php echo h($resp['error'] ?: 'Notifications unavailable.'); ?></div><?php endif; ?>
@@ -65,8 +77,9 @@ function h($value): string
           <div class="small text-muted mt-1"><?php echo h($item['module'] ?? ''); ?> · <?php echo h($item['created_at'] ?? ''); ?></div>
         </div>
         <div class="d-flex flex-column gap-1">
-          <?php if (!empty($item['link'])): ?><a class="btn btn-sm btn-outline-secondary" href="<?php echo h($item['link']); ?>">Open</a><?php endif; ?>
-          <?php if (empty($item['is_read'])): ?>
+          <?php $link = notification_safe_link($item['link'] ?? null); ?>
+          <?php if ($link !== null): ?><a class="btn btn-sm btn-outline-secondary" href="<?php echo h($link); ?>">Open</a><?php endif; ?>
+          <?php if (empty($item['is_read']) && !is_read_only_user()): ?>
             <form method="post"><?php echo csrf_field(); ?><input type="hidden" name="action" value="mark_read"><input type="hidden" name="id" value="<?php echo h($item['id'] ?? ''); ?>"><button class="btn btn-sm btn-outline-primary">Mark read</button></form>
           <?php endif; ?>
         </div>

@@ -6,6 +6,7 @@ require_module_access('quality');
 $config = app_config(); $pageTitle = 'QMS - Inspections'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int)($_POST['id'] ?? 0);
     $workflow = $_POST['workflow'] ?? '';
@@ -77,8 +78,8 @@ $list = api_request('GET', '/quality/inspections/', null, $token); $rows = api_l
         <td><?php echo htmlspecialchars($r['title']??''); ?></td>
         <td><?php echo htmlspecialchars($r['inspection_type']??''); ?></td>
         <td><span class="badge <?php echo $res==='pass'?'text-bg-success':($res==='fail'?'text-bg-danger':($res==='conditional'?'text-bg-warning':'text-bg-secondary')); ?>"><?php echo htmlspecialchars($res); ?></span></td>
-        <td><?php echo htmlspecialchars($r['inspection_date']??'â€”'); ?></td>
-        <td><?php echo htmlspecialchars($r['inspector_name']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['inspection_date']??'—'); ?></td>
+        <td><?php echo htmlspecialchars($r['inspector_name']??'—'); ?></td>
         <td class="text-nowrap">
           <button type="button" class="edit-row btn btn-sm btn-outline-primary" data-record="<?php echo $record; ?>">Edit</button>
           <?php if ($res === 'pending'): ?><form method="post" class="d-inline"><?php echo csrf_field(); ?><input type="hidden" name="workflow" value="complete"><input type="hidden" name="id" value="<?php echo (int)($r['id']??0); ?>"><button type="submit" class="btn btn-sm btn-outline-success">Complete</button></form><?php endif; ?>

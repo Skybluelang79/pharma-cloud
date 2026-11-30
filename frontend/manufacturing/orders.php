@@ -6,6 +6,7 @@ require_module_access('manufacturing');
 $config = app_config(); $pageTitle = 'Manufacturing - Production Orders'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int)($_POST['id'] ?? 0);
     $workflow = $_POST['workflow'] ?? '';
@@ -83,10 +84,10 @@ $prodList = api_list($products); $bomList = api_list($boms); $rows = api_list($o
       <thead><tr><th>Order</th><th>Product</th><th>BOM</th><th>Qty</th><th>Priority</th><th>Status</th><th>Schedule</th><th>Actions</th></tr></thead><tbody>
       <?php if(!$rows): ?><tr><td colspan="8" class="text-muted p-3"><?php echo $orders['ok']?'No orders found.':'Unable to load.'; ?></td></tr>
       <?php else: foreach($rows as $r): $record = htmlspecialchars((string)json_encode($r, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8'); ?><tr>
-        <td><code><?php echo htmlspecialchars($r['order_number']??''); ?></code></td><td><?php echo htmlspecialchars($r['product_name']??''); ?></td><td><?php echo htmlspecialchars($r['bom_number']??'â€”'); ?></td>
+        <td><code><?php echo htmlspecialchars($r['order_number']??''); ?></code></td><td><?php echo htmlspecialchars($r['product_name']??''); ?></td><td><?php echo htmlspecialchars($r['bom_number']??'—'); ?></td>
         <td><?php echo htmlspecialchars(($r['produced_quantity']??'0').' / '.($r['planned_quantity']??'').' '.($r['unit']??'')); ?></td>
         <td><?php echo htmlspecialchars($r['priority']??''); ?></td><td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td class="small"><?php echo htmlspecialchars(($r['planned_start_date']??'â€”').' â†’ '.($r['planned_end_date']??'â€”')); ?></td>
+        <td class="small"><?php echo htmlspecialchars(($r['planned_start_date']??'—').' → '.($r['planned_end_date']??'—')); ?></td>
         <td class="text-nowrap">
           <button type="button" class="edit-row btn btn-sm btn-outline-primary" data-record="<?php echo $record; ?>">Edit</button>
           <?php if (in_array(($r['status']??''), ['planned', 'released'], true)): ?><form method="post" class="d-inline"><?php echo csrf_field(); ?><input type="hidden" name="workflow" value="start"><input type="hidden" name="id" value="<?php echo (int)($r['id']??0); ?>"><button type="submit" class="btn btn-sm btn-outline-success">Start</button></form><?php endif; ?>

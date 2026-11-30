@@ -1,6 +1,8 @@
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.organizations.workflow import ensure_distinct_actor
+
 ORDER_TRANSITIONS = {
     "start": (("planned", "released"), "in_progress"),
     "complete": (("in_progress",), "completed"),
@@ -35,6 +37,10 @@ def transition_order(order, action):
 
 def transition_bmr(bmr, action, user=None):
     _transition(bmr, action, BMR_TRANSITIONS, "BMR")
+    if action in ("review", "approve", "release"):
+        ensure_distinct_actor(bmr, user, ("prepared_by",))
+    if action in ("approve", "release"):
+        ensure_distinct_actor(bmr, user, ("reviewed_by",))
     if action == "release" and bmr.approved_at is None:
         raise ValidationError({"detail": "BMR must be approved before release."})
     if action in ("review", "approve") and bmr.reviewed_by_id is None and user is not None and user.is_authenticated:

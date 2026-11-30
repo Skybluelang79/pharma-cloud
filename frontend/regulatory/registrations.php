@@ -6,6 +6,7 @@ require_module_access('regulatory');
 $config = app_config(); $pageTitle = 'Regulatory - Product Registrations'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int)($_POST['id'] ?? 0);
     $workflow = $_POST['workflow'] ?? '';
@@ -79,9 +80,9 @@ $list = api_request('GET', '/regulatory/registrations/', null, $token); $rows = 
         <td><code><?php echo htmlspecialchars($r['registration_number']??''); ?></code></td>
         <td><?php echo htmlspecialchars($r['product_name']??''); ?></td>
         <td><?php echo htmlspecialchars($r['regulatory_authority']??''); ?></td>
-        <td><?php echo htmlspecialchars($r['country']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['country']??'—'); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['expiry_date']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['expiry_date']??'—'); ?></td>
         <td class="text-nowrap">
           <button type="button" class="edit-row btn btn-sm btn-outline-primary" data-record="<?php echo $record; ?>">Edit</button>
           <?php if (in_array(($r['status']??''), ['submitted', 'under_review'], true)): ?><form method="post" class="d-inline"><?php echo csrf_field(); ?><input type="hidden" name="workflow" value="approve"><input type="hidden" name="id" value="<?php echo (int)($r['id']??0); ?>"><button type="submit" class="btn btn-sm btn-outline-success">Approve</button></form><?php endif; ?>

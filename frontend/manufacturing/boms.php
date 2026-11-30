@@ -6,6 +6,7 @@ require_module_access('manufacturing');
 $config = app_config(); $pageTitle = 'Manufacturing - BOMs'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int)($_POST['id'] ?? 0);
     if ($action === 'delete') {
@@ -69,7 +70,7 @@ $prodList = api_list($products); $rows = api_list($boms);
       <?php else: foreach($rows as $r): $items=is_array($r['items']??null)?$r['items']:[]; $record = htmlspecialchars((string)json_encode($r, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8'); ?><tr>
         <td><code><?php echo htmlspecialchars($r['bom_number']??''); ?></code></td><td><?php echo htmlspecialchars($r['product_name']??''); ?></td>
         <td><?php echo htmlspecialchars($r['version']??''); ?></td><td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['effective_date']??'â€”'); ?></td><td><?php echo count($items); ?></td>
+        <td><?php echo htmlspecialchars($r['effective_date']??'—'); ?></td><td><?php echo count($items); ?></td>
         <td class="text-nowrap">
           <button type="button" class="edit-row btn btn-sm btn-outline-primary" data-record="<?php echo $record; ?>">Edit</button>
           <form method="post" class="d-inline" onsubmit="return confirm('Delete this BOM?');"><?php echo csrf_field(); ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?php echo (int)($r['id']??0); ?>"><button type="submit" class="btn btn-sm btn-outline-danger">Delete</button></form>

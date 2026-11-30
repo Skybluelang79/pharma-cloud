@@ -1,4 +1,5 @@
 ﻿from rest_framework import serializers
+
 from .models import DrugLicense, ProductRegistration, RegulatorySubmission
 
 
@@ -8,8 +9,35 @@ class ProductRegistrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProductRegistration
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at", "responsible_person", "status", "approval_date"]
+        fields = [
+            "id",
+            "organization",
+            "product",
+            "registration_number",
+            "product_name",
+            "regulatory_authority",
+            "country",
+            "application_date",
+            "approval_date",
+            "expiry_date",
+            "status",
+            "dossier_reference",
+            "notes",
+            "responsible_person",
+            "responsible_person_name",
+            "product_display",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "organization",
+            "responsible_person",
+            "status",
+            "approval_date",
+            "created_at",
+            "updated_at",
+        ]
 
 
 class RegulatorySubmissionSerializer(serializers.ModelSerializer):
@@ -18,8 +46,35 @@ class RegulatorySubmissionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RegulatorySubmission
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at", "prepared_by", "status", "decision_date"]
+        fields = [
+            "id",
+            "organization",
+            "registration",
+            "submission_number",
+            "submission_type",
+            "title",
+            "regulatory_authority",
+            "submission_date",
+            "due_date",
+            "decision_date",
+            "status",
+            "reference_number",
+            "summary",
+            "prepared_by",
+            "prepared_by_name",
+            "registration_number_ref",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "organization",
+            "prepared_by",
+            "status",
+            "decision_date",
+            "created_at",
+            "updated_at",
+        ]
 
 
 class DrugLicenseSerializer(serializers.ModelSerializer):
@@ -27,6 +82,38 @@ class DrugLicenseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DrugLicense
-        fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at", "managed_by", "status"]
+        fields = [
+            "id",
+            "organization",
+            "license_number",
+            "license_type",
+            "holder_name",
+            "issuing_authority",
+            "country",
+            "issue_date",
+            "original_issue_date",
+            "expiry_date",
+            "status",
+            "renewal_reminder_days",
+            "notes",
+            "managed_by",
+            "managed_by_name",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "organization",
+            "managed_by",
+            "original_issue_date",
+            "status",
+            "created_at",
+            "updated_at",
+        ]
 
+    def validate(self, attrs):
+        issue_date = attrs.get("issue_date") or getattr(self.instance, "issue_date", None)
+        expiry_date = attrs.get("expiry_date") or getattr(self.instance, "expiry_date", None)
+        if issue_date and expiry_date and expiry_date <= issue_date:
+            raise serializers.ValidationError({"expiry_date": "Expiry date must be after the issue date."})
+        return attrs

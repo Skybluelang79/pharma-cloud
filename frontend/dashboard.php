@@ -121,6 +121,7 @@ $expiringCount = ($expiring['ok'] && isset($expiring['data']['count'])) ? (int)$
               <div class="card-body">
                 <div class="small text-muted">Signed in as</div>
                 <div class="fw-semibold"><?php echo htmlspecialchars($user['name'] ?? $user['username'] ?? 'user'); ?></div>
+                <?php if (is_read_only_user()): ?><div class="small text-warning mt-1">Read-only access</div><?php endif; ?>
                 <div class="small text-muted mt-2">Frontend: PHP 8.3+ · Bootstrap 5 · JS<br>Backend: Django + DRF · JWT auth<br>Data: PostgreSQL · Redis · Object storage · Celery</div>
               </div>
             </div>

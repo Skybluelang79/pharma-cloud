@@ -8,24 +8,28 @@ $config = app_config();
 $error = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
+    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
+        $error = 'Your session expired. Please try again.';
+    } else {
+        $username = trim((string) ($_POST['username'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
 
-    $resp = api_request('POST', '/accounts/token/', ['username' => $username, 'password' => $password]);
-    if ($resp['ok'] && !empty($resp['data']['access'])) {
-        $access = $resp['data']['access'];
-        $refresh = $resp['data']['refresh'] ?? null;
-        $me = api_request('GET', '/accounts/me/', null, $access);
-        $user = ($me['ok'] && is_array($me['data'])) ? $me['data'] : ['username' => $username, 'name' => $username];
-        if (empty($user['name'])) {
-            $user['name'] = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: ($user['username'] ?? $username);
+        $resp = api_request('POST', '/accounts/token/', ['username' => $username, 'password' => $password]);
+        $access = $resp['ok'] ? api_clean_token($resp['data']['access'] ?? null) : null;
+        if ($access !== null) {
+            $refresh = api_clean_token($resp['data']['refresh'] ?? null);
+            $me = api_request('GET', '/accounts/me/', null, $access);
+            $user = ($me['ok'] && is_array($me['data'])) ? $me['data'] : ['username' => $username, 'name' => $username];
+            if (empty($user['name'])) {
+                $user['name'] = trim((string)($user['first_name'] ?? '') . ' ' . (string)($user['last_name'] ?? '')) ?: ($user['username'] ?? $username);
+            }
+            login_user($user, $access, $refresh);
+            header('Location: /dashboard.php');
+            exit;
         }
-        login_user($user, $access, $refresh);
-        header('Location: /dashboard.php');
-        exit;
-    }
 
-    $error = $resp['error'] ?: 'Invalid credentials or API unavailable.';
+        $error = $resp['error'] ?: 'Invalid credentials or API unavailable.';
+    }
 }
 ?>
 <!doctype html>

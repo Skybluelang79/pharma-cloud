@@ -6,6 +6,7 @@ require_module_access('distribution');
 $config = app_config(); $pageTitle = 'Distribution - Suppliers'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'name' => trim($_POST['name'] ?? ''),
         'supplier_code' => trim($_POST['supplier_code'] ?? ''),
@@ -54,8 +55,8 @@ $list = api_request('GET', '/distribution/suppliers/', null, $token); $rows = ap
       <?php if(!$rows): ?><tr><td colspan="6" class="text-muted p-3"><?php echo $list['ok']?'No suppliers found.':'Unable to load.'; ?></td></tr>
       <?php else: foreach($rows as $r): ?><tr>
         <td><code><?php echo htmlspecialchars($r['supplier_code']??''); ?></code></td><td><?php echo htmlspecialchars($r['name']??''); ?></td>
-        <td><div><?php echo htmlspecialchars($r['contact_person']??'â€”'); ?></div><div class="small text-muted"><?php echo htmlspecialchars($r['email']??''); ?></div></td>
-        <td><?php echo htmlspecialchars($r['country']??'â€”'); ?></td><td><?php echo htmlspecialchars($r['qualification_status']??'â€”'); ?></td>
+        <td><div><?php echo htmlspecialchars($r['contact_person']??'—'); ?></div><div class="small text-muted"><?php echo htmlspecialchars($r['email']??''); ?></div></td>
+        <td><?php echo htmlspecialchars($r['country']??'—'); ?></td><td><?php echo htmlspecialchars($r['qualification_status']??'—'); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>

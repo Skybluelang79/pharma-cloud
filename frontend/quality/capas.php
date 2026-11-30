@@ -6,6 +6,7 @@ require_module_access('quality');
 $config = app_config(); $pageTitle = 'QMS - CAPA'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int)($_POST['id'] ?? 0);
     $workflow = $_POST['workflow'] ?? '';
@@ -84,10 +85,10 @@ $list = api_request('GET', '/quality/capas/', null, $token); $rows = api_list($l
         <td><code><?php echo htmlspecialchars($r['capa_number']??''); ?></code></td>
         <td><?php echo htmlspecialchars($r['title']??''); ?></td>
         <td><?php echo htmlspecialchars($r['capa_type']??''); ?></td>
-        <td><?php echo htmlspecialchars($r['source']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['source']??'—'); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['due_date']??'â€”'); ?></td>
-        <td><?php echo htmlspecialchars($r['owner_name']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['due_date']??'—'); ?></td>
+        <td><?php echo htmlspecialchars($r['owner_name']??'—'); ?></td>
         <td class="text-nowrap">
           <button type="button" class="edit-row btn btn-sm btn-outline-primary" data-record="<?php echo $record; ?>">Edit</button>
           <?php if (($r['status']??'') === 'open'): ?><form method="post" class="d-inline"><?php echo csrf_field(); ?><input type="hidden" name="workflow" value="submit"><input type="hidden" name="id" value="<?php echo (int)($r['id']??0); ?>"><button type="submit" class="btn btn-sm btn-outline-success">Submit</button></form><?php endif; ?>

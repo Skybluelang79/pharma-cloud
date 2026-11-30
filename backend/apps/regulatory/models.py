@@ -104,6 +104,7 @@ class DrugLicense(models.Model):
     issuing_authority = models.CharField(max_length=255)
     country = models.CharField(max_length=100, blank=True)
     issue_date = models.DateField(null=True, blank=True)
+    original_issue_date = models.DateField(null=True, blank=True)
     expiry_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
     renewal_reminder_days = models.IntegerField(default=60)

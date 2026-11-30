@@ -4,6 +4,8 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import ValidationError
 
+from apps.organizations.workflow import ensure_distinct_actor
+
 SUBMISSION_TRANSITIONS = {
     "submit": (("draft",), "submitted"),
     "approve": (("submitted", "acknowledged", "under_review"), "approved"),
@@ -27,8 +29,10 @@ def _parse_date(value, label):
     return parsed
 
 
-def transition_submission(submission, action, data=None):
+def transition_submission(submission, action, data=None, user=None):
     data = data or {}
+    if action in ("approve", "decision"):
+        ensure_distinct_actor(submission, user, ("prepared_by",))
     if action == "decision":
         decision = str(data.get("decision") or "").strip().lower()
         if decision not in DECISION_TRANSITIONS:
@@ -53,7 +57,8 @@ def transition_submission(submission, action, data=None):
     return submission
 
 
-def approve_registration(registration):
+def approve_registration(registration, user=None):
+    ensure_distinct_actor(registration, user, ("responsible_person",))
     if registration.status not in ("submitted", "under_review"):
         raise ValidationError({"detail": "Cannot approve registration in status '" + registration.status + "'."})
     registration.status = "approved"
@@ -67,7 +72,11 @@ def renew_license(license_obj, data=None):
     if license_obj.status not in ("active", "expired", "pending"):
         raise ValidationError({"detail": "Cannot renew license in status '" + license_obj.status + "'."})
     license_obj.status = "active"
+    if license_obj.original_issue_date is None:
+        license_obj.original_issue_date = license_obj.issue_date
     license_obj.issue_date = timezone.localdate()
     license_obj.expiry_date = _parse_date(data.get("expiry_date"), "expiry_date") if data.get("expiry_date") else timezone.localdate() + timedelta(days=365)
+    if license_obj.expiry_date <= license_obj.issue_date:
+        raise ValidationError({"detail": "expiry_date must be after the issue date."})
     license_obj.save()
     return license_obj

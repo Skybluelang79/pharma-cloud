@@ -29,12 +29,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'first_name' => $firstName,
                 'last_name' => $lastName,
                 'password' => $password,
-            ]);
+            ], null, true, true);
             if ($resp['ok']) {
                 $tokenResp = api_request('POST', '/accounts/token/', ['username' => $username, 'password' => $password]);
-                if ($tokenResp['ok'] && !empty($tokenResp['data']['access'])) {
-                    $access = (string)$tokenResp['data']['access'];
-                    $refresh = $tokenResp['data']['refresh'] ?? null;
+                $access = $tokenResp['ok'] ? api_clean_token($tokenResp['data']['access'] ?? null) : null;
+                if ($access !== null) {
+                    $refresh = api_clean_token($tokenResp['data']['refresh'] ?? null);
                     $me = api_request('GET', '/accounts/me/', null, $access);
                     $user = ($me['ok'] && is_array($me['data'])) ? $me['data'] : ['username' => $username, 'name' => trim($firstName . ' ' . $lastName)];
                     login_user($user, $access, $refresh);
@@ -43,11 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $error = 'Account created, but automatic sign-in failed. Please sign in.';
             } else {
-                $detail = $resp['error'] ?? 'Could not create your account.';
+                $detail = $resp['error_data'] ?? $resp['error'] ?? 'Could not create your account.';
                 if (is_array($detail)) {
                     $parts = [];
                     foreach ($detail as $key => $value) {
-                        $parts[] = $key . ': ' . (is_array($value) ? implode(' ', $value) : (string)$value);
+                        $parts[] = $key . ': ' . (is_array($value) ? implode(' ', array_map('strval', $value)) : (is_scalar($value) ? (string)$value : 'invalid'));
                     }
                     $error = $parts ? implode(' ', $parts) : 'Could not create your account.';
                 } else {

@@ -6,6 +6,7 @@ require_module_access('inventory');
 $config = app_config(); $pageTitle = 'Inventory - Stock Movements'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'batch' => $_POST['batch'] ?? null,
         'movement_type' => $_POST['movement_type'] ?? 'receipt',

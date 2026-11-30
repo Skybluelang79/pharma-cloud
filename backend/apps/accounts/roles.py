@@ -26,6 +26,21 @@ ALL_ROLES = [
     VIEWER,
 ]
 
+ROLE_PRECEDENCE = [
+    SUPER_ADMIN,
+    COMPANY_ADMIN,
+    PHARMACIST,
+    QUALITY_MANAGER,
+    REGULATORY_OFFICER,
+    PRODUCTION_MANAGER,
+    WAREHOUSE_MANAGER,
+    CLINICAL_RESEARCHER,
+    SALES_REPRESENTATIVE,
+    AUDITOR,
+    VIEWER,
+]
+
+
 
 # module -> list of roles allowed (rw unless role is read-only globally/module-specific)
 # "*" means all modules. Auditor is read-only on audit only per spec.
@@ -41,12 +56,11 @@ MODULE_ACCESS = {
     "distribution": [SUPER_ADMIN, COMPANY_ADMIN, WAREHOUSE_MANAGER, VIEWER],
     "documents": [SUPER_ADMIN, COMPANY_ADMIN, QUALITY_MANAGER, REGULATORY_OFFICER, PRODUCTION_MANAGER, VIEWER],
     "crm": [SUPER_ADMIN, COMPANY_ADMIN, SALES_REPRESENTATIVE, VIEWER],
-    "audit": [SUPER_ADMIN, COMPANY_ADMIN, AUDITOR, VIEWER],
-    "notifications": ALL_ROLES,
+    "audit": [SUPER_ADMIN, COMPANY_ADMIN, AUDITOR],
+    "notifications": [role for role in ALL_ROLES if role != AUDITOR],
 }
 
 READ_ONLY_ROLES = {AUDITOR, VIEWER}
-
 
 
 def get_user_role_names(user):
@@ -55,18 +69,29 @@ def get_user_role_names(user):
     if getattr(user, "is_superuser", False):
         return [SUPER_ADMIN]
     try:
-        names = list(user.groups.values_list("name", flat=True))
+        return list(user.groups.values_list("name", flat=True))
     except Exception:
-        names = []
-    # Staff without explicit role treated as Super Admin for platform access
-    if not names and getattr(user, "is_staff", False):
-        return [SUPER_ADMIN]
-    return names
+        return []
+
+
+def is_super_admin(user):
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    return bool(
+        getattr(user, "is_superuser", False)
+        or SUPER_ADMIN in get_user_role_names(user)
+    )
+
+
+def get_primary_role(role_names):
+    for role in ROLE_PRECEDENCE:
+        if role in role_names:
+            return role
+    return sorted(role_names)[0] if role_names else None
 
 
 def is_read_only_role(user):
-    roles = get_user_role_names(user)
-    return bool(roles) and all(r in READ_ONLY_ROLES for r in roles)
+    return bool(READ_ONLY_ROLES.intersection(get_user_role_names(user)))
 
 
 def has_module_access(user, module, method="GET"):
@@ -74,16 +99,15 @@ def has_module_access(user, module, method="GET"):
         return False
     if getattr(user, "is_superuser", False):
         return True
-    roles = get_user_role_names(user)
-    if not roles:
+    role_set = set(get_user_role_names(user))
+    if not role_set:
         return False
-    role_set = set(roles)
     safe_method = method.upper() in ("GET", "HEAD", "OPTIONS")
-    if role_set.issubset({AUDITOR}):
-        return safe_method and module == "audit"
-    if role_set.issubset(READ_ONLY_ROLES):
-        return safe_method and VIEWER in MODULE_ACCESS.get(module, [])
-    allowed = MODULE_ACCESS.get(module, [])
-    if any(r in allowed for r in roles):
-        return True
-    return False
+    read_only_roles = role_set.intersection(READ_ONLY_ROLES)
+    if read_only_roles:
+        if not safe_method:
+            return False
+        return any(
+            role in MODULE_ACCESS.get(module, []) for role in read_only_roles
+        )
+    return any(r in MODULE_ACCESS.get(module, []) for r in role_set)

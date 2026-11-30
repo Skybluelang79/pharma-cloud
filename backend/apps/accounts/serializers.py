@@ -1,8 +1,17 @@
 ﻿from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .roles import ALL_ROLES, VIEWER, get_user_role_names
+from .roles import (
+    ALL_ROLES,
+    COMPANY_ADMIN,
+    SUPER_ADMIN,
+    VIEWER,
+    get_primary_role,
+    get_user_role_names,
+    is_super_admin,
+)
 
 User = get_user_model()
 
@@ -20,8 +29,7 @@ class UserSerializer(serializers.ModelSerializer):
         return get_user_role_names(obj)
 
     def get_primary_role(self, obj):
-        roles = get_user_role_names(obj)
-        return roles[0] if roles else None
+        return get_primary_role(get_user_role_names(obj))
 
 
 class UserRoleUpdateSerializer(serializers.Serializer):
@@ -31,14 +39,28 @@ class UserRoleUpdateSerializer(serializers.Serializer):
         invalid = [r for r in value if r not in ALL_ROLES]
         if invalid:
             raise serializers.ValidationError(f"Invalid roles: {', '.join(invalid)}")
+        actor = self.context.get("actor")
+        target = self.context.get("target") or self.context.get("target_user")
+        if actor is not None and not is_super_admin(actor):
+            if SUPER_ADMIN in value:
+                raise serializers.ValidationError("Only Super Admin can assign Super Admin.")
+            if (
+                target is not None
+                and getattr(actor, "pk", None) is not None
+                and actor.pk == getattr(target, "pk", None)
+            ):
+                raise serializers.ValidationError("You cannot change your own roles.")
         return value
 
     def update(self, instance, validated_data):
         role_names = validated_data.get("roles", [])
         groups = list(Group.objects.filter(name__in=role_names))
         instance.groups.set(groups)
-        # keep staff flag in sync for platform admins
-        instance.is_staff = any(r in ("Super Admin", "Company Admin") for r in role_names) or instance.is_superuser
+        actor = self.context.get("actor")
+        staff_granted = is_super_admin(actor) and any(
+            r in (SUPER_ADMIN, COMPANY_ADMIN) for r in role_names
+        )
+        instance.is_staff = bool(staff_granted or instance.is_superuser)
         instance.save(update_fields=["is_staff"])
         return instance
 
@@ -59,6 +81,18 @@ class RegisterSerializer(serializers.ModelSerializer):
             "first_name": {"required": True},
             "last_name": {"required": True},
         }
+
+    def validate(self, attrs):
+        password = attrs.get("password")
+        if password:
+            candidate = User(
+                username=attrs.get("username", ""),
+                email=attrs.get("email", ""),
+                first_name=attrs.get("first_name", ""),
+                last_name=attrs.get("last_name", ""),
+            )
+            validate_password(password, user=candidate)
+        return attrs
 
     def create(self, validated_data):
         password = validated_data.pop("password")

@@ -6,6 +6,7 @@ require_module_access('documents');
 $config = app_config(); $pageTitle = 'DMS - Versions'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int) ($_POST['id'] ?? 0);
     $payload = [

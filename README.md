@@ -1,32 +1,31 @@
 # Pharma Cloud
 
-Veeva-inspired pharmaceutical management platform scaffold.
+Pharmaceutical management platform with a Django REST Framework backend and a PHP web UI.
 
-- **Frontend:** PHP 8.3+ (presentation layer)
-- **Backend:** Python Django + Django REST Framework (business logic & APIs)
-- **Database:** PostgreSQL
-- **Cache/Queue:** Redis
-- **Storage:** MinIO / S3-compatible object storage
-- **Tasks:** Celery
+- **Frontend:** PHP 8.3+ (presentation layer, consumes the REST API)
+- **Backend:** Python 3.12+, Django + Django REST Framework
+- **Database:** PostgreSQL 16
+- **Cache/queue/broker:** Redis 7
+- **Object storage:** MinIO / S3-compatible storage
+- **Background tasks:** Celery worker and beat
 
 ## Project structure
 
 ```text
 pharma-cloud/
-├── frontend/           # PHP web interface (consumes Django REST API)
-├── backend/            # Django + DRF backend
-├── infrastructure/     # Docker/Nginx/Postgres config
+├── backend/                 # Django project, apps, requirements and tests
+├── frontend/                # PHP web UI (config.php is checked in)
+├── infrastructure/docker/   # Backend and frontend Dockerfiles
 ├── docker-compose.yml
 └── README.md
 ```
 
+`infrastructure/nginx/` and `infrastructure/postgres/` are empty placeholders. There is no checked-in Nginx configuration and no reverse proxy in Compose.
+
 ## Prerequisites
 
-- Python 3.12+
-- PHP 8.3+ with cURL extension
-- PostgreSQL 16+
-- Redis 7+ (for cache/Celery)
-- Docker & Docker Compose (recommended)
+- Python 3.12+ and PHP 8.3+ with the cURL extension for local development
+- PostgreSQL 16+ and Redis 7+ for local development, or Docker Engine with Compose v2.24+ (the Compose file uses the long `env_file` syntax with `required: false`)
 
 ## Backend setup (local)
 
@@ -37,63 +36,116 @@ python -m venv .venv
 # Unix:    source .venv/bin/activate
 pip install -r requirements/dev.txt
 cp .env.example .env
+```
+
+Replace every placeholder secret in `backend/.env` before using it. For a quick local database without PostgreSQL, set `DB_ENGINE=django.db.backends.sqlite3` in `.env`. Then:
+
+```bash
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver 8000
 ```
 
-API base URL (dev): `http://localhost:8000/api/`
+Host-side API base URL (development): `http://localhost:8000/api/`. This is plain HTTP; HTTPS requires a TLS-terminating reverse proxy, which is not included.
+
+Run the test suite from `backend/`:
+
+```bash
+python -m pytest -q
+```
+
+Migrations in this repository were generated with Django 6.1; requirements are tested locally with Django 6.1.3, DRF 3.18.3 and pytest 9.1.1.
 
 ## Frontend setup (local)
 
+There is no `config.php.example`. Edit `frontend/config.php` or export `API_BASE_URL` before starting the built-in PHP server:
+
 ```bash
 cd frontend
-cp config.php.example config.php  # if provided, or edit config.php
+# Windows PowerShell: $env:API_BASE_URL = "http://localhost:8000/api"
+# Unix: export API_BASE_URL=http://localhost:8000/api
 php -S localhost:8080
 ```
 
-Open `http://localhost:8080`. The frontend expects the Django API at the URL configured in `frontend/config.php`.
+Open `http://localhost:8080`.
 
 ## Docker (development)
 
+The following secrets must come from the host shell or an exported environment; Compose intentionally has no default values for them:
+
 ```bash
+# Windows PowerShell
+$env:POSTGRES_PASSWORD = "replace-with-a-strong-password"
+$env:MINIO_ROOT_USER = "replace-with-an-access-key"
+$env:MINIO_ROOT_PASSWORD = "replace-with-a-strong-secret-key"
+
+# Unix
+export POSTGRES_PASSWORD="replace-with-a-strong-password"
+export MINIO_ROOT_USER="replace-with-an-access-key"
+export MINIO_ROOT_PASSWORD="replace-with-a-strong-secret-key"
+```
+
+Copy the optional backend environment template and replace its placeholder values:
+
+```bash
+cp backend/.env.example backend/.env
 docker compose up --build
 ```
 
-Services (planned): `backend`, `frontend` (php/apache or nginx+php-fpm), `db` (Postgres), `redis`, `minio`.
+`backend/.env` is optional in practice (`required: false`), but the checked-in template is the easiest way to configure the Django app. Compose `environment` values take precedence over the file. The exposed host ports are `8000` (API), `8080` (PHP UI), and `127.0.0.1`-only `5432` (PostgreSQL), `6379` (Redis), `9000` (MinIO API) and `9001` (MinIO console). There is no host TLS listener.
 
-## Technology stack (requested)
+Services are implemented, not merely planned:
 
-- **Frontend:** PHP 8.3+, HTML5, CSS3, JavaScript, Bootstrap 5 (presentation layer; consumes Django REST API)
-- **Backend:** Python Django + Django REST Framework (business logic, permissions, validation, workflows, APIs)
-- **Database:** PostgreSQL (primary)
-- **Caching/queues:** Redis
-- **File storage:** MinIO/S3-compatible object storage (documents & records)
-- **Background tasks:** Celery
-- **API:** HTTPS, JSON, JWT (`/api/accounts/token/`, `/api/accounts/token/refresh/`), OAuth2/OIDC-ready
+- `backend` - Django development server with a `/api/health/` healthcheck
+- `worker` - `celery -A config worker -l info`
+- `beat` - `celery -A config beat -l info`
+- `frontend` - PHP/Apache; `API_BASE_URL=http://backend:8000/api` uses container DNS and is distinct from the host URL `http://localhost:8000/api/`. Compose sets `API_ALLOW_INSECURE=true` because that internal hop has no TLS; never enable it for a public-facing frontend.
+- `db`, `redis`, `minio` - data services, bound to the loopback interface on the host
+- `minio-init` - one-shot `mc` job that waits for MinIO and creates `${S3_BUCKET_NAME:-pharmacloud-docs}`; rerun with `docker compose run --rm minio-init` after changing the bucket name
 
-> **Architecture note:** Laravel and Django are both backend frameworks. Since Python is the backend, Django owns core business logic/APIs and PHP acts as the web UI layer via secure API requests.
+Backend, worker and beat share the same optional `env_file` and environment. Compose sets `USE_S3_STORAGE=${USE_S3_STORAGE:-False}` and `S3_ENDPOINT_URL=http://minio:9000`; set `USE_S3_STORAGE=True` and rerun `minio-init` when you want Django to use the bucket. Worker and beat wait for the backend healthcheck as well as PostgreSQL and Redis.
+
+The default Dockerfile stage is the development server. A `production` stage installs `requirements/prod.txt` and runs gunicorn:
+
+```bash
+docker build -f infrastructure/docker/Dockerfile.backend --target production -t pharma-cloud-backend:prod backend
+```
+
+In `requirements/prod.txt`, `gunicorn` is used by that stage. `whitenoise`, `sentry-sdk` and `dj-database-url` are optional add-ons only; they are not wired into `config/settings.py` yet.
+
+## API and authentication
+
+Top-level routes from `backend/config/urls.py`:
+
+- `GET /api/health/`
+- `GET /api/schema/`, `GET /api/docs/`
+- `/api/accounts/`, `/api/organizations/`, `/api/inventory/`, `/api/quality/`, `/api/regulatory/`, `/api/manufacturing/`, `/api/clinical/`, `/api/distribution/`, `/api/documents/`, `/api/crm/`, `/api/audit/`, `/api/notifications/`
+- `/admin/` (Django admin)
+
+Account routes include `POST /api/accounts/register/`, `POST /api/accounts/token/`, `POST /api/accounts/token/refresh/`, `POST /api/accounts/token/verify/`, `POST /api/accounts/logout/`, `GET /api/accounts/me/`, `GET /api/accounts/roles/` and `/api/accounts/users/`.
+
+Authentication is JWT-only (Bearer tokens). OAuth2/OIDC is not implemented. API traffic is HTTP in development; put a TLS-terminating reverse proxy in front of it for HTTPS.
 
 ## Core modules
 
-1. **Pharmaceutical Inventory Management** (implemented scaffold/API + PHP UI): medicine/drug catalog, batch & lot tracking, expiry monitoring, warehouse/stock management, barcode/QR lookup (camera/manual), stock transfers & adjustments, low-stock notifications, FEFO picking order.
-2. **Quality Management System (QMS)**: QA workflows, non-conformance, CAPA, deviations, change control, supplier quality, inspections, document approvals.
-3. **Regulatory Affairs**: product registration, submissions, license/renewal tracking, regulatory repository, reminders.
-4. **Manufacturing**: planning, orders, BOM, batch manufacturing records, materials/equipment tracking, quality checks.
-5. **Clinical Trial Management**: studies, sites, investigators, participants, documents, milestones, monitoring, adverse event workflows.
-6. **Distribution & Supply Chain**: suppliers, purchase orders, distributors, shipments, cold chain, delivery, recalls.
-7. **Document Management (DMS)**: SOPs, version control, approvals, e-signatures, access restrictions, training/expiry, history.
-8. **CRM & Sales**: accounts, HCPs, reps, relationships, catalogs, analytics, support, reporting.
+1. **Pharmaceutical Inventory Management**: products, warehouses, batches, stock movements, barcode lookup, expiry and low-stock alerts.
+2. **Quality Management System**: non-conformance, CAPA, deviations, change control, inspections and approvals.
+3. **Regulatory Affairs**: registrations, submissions and licenses.
+4. **Manufacturing**: orders, BOMs, batch records and equipment.
+5. **Clinical Trials**: studies, sites, participants and adverse events.
+6. **Distribution & Supply Chain**: suppliers, purchase orders, shipments, cold chain and recalls.
+7. **Document Management**: records, versions, approvals and training.
+8. **CRM & Sales**: accounts, HCPs, catalogs and analytics.
 
-Cross-cutting: accounts, organizations, audit, notifications.
+Cross-cutting: accounts/roles, organizations, audit and notifications.
 
-## Key API endpoints (current)
+## Known limitations
 
-- `GET /api/health/`, `GET /api/schema/`, `GET /api/docs/`
-- Auth: `POST /api/accounts/token/`, `POST /api/accounts/token/refresh/`, `GET /api/accounts/me/`
-- Inventory: `/api/inventory/products/` (+ `low-stock/`, `alerts/`, `by-barcode/?barcode=`), `/api/inventory/warehouses/`, `/api/inventory/batches/` (+ `expiring/?days=30`, `fefo/`), `/api/inventory/movements/`
-- Organizations: `/api/organizations/records/`
+- There is no tenant or organization-level data isolation yet; role permissions do not scope records to an organization.
+- Schema and docs endpoints require authentication; verify the permission classes against your deployment before exposing them.
+- Auth and registration endpoints have scoped rate limits; other endpoints do not.
+- Production deployment still requires TLS, real secret management, hardened settings (`DJANGO_ENV=production`) and a validated change-control process.
 
 ## Security & compliance notes
 
-This scaffold includes foundations for JWT auth, RBAC-ready permissions, inventory traceability, and infrastructure hooks (audit/document modules, Redis/Celery/S3 config). **Implementing these features does not by itself make the system validated or compliant.** Actual use in regulated environments requires documented procedures, risk assessment, validation evidence (e.g. GAMP 5), and regulatory review (e.g. 21 CFR Part 11, EU GMP Annex 11, ALCOA+, GDPR/NAFDAC where applicable). Use immutable audit trails, controlled e-signatures, versioned documents, MFA, encryption, backups/DR, segregation of duties, and validated change management in production.
+This scaffold includes foundations for JWT auth, role-based permissions, inventory traceability and audit/document hooks. **Implementing these features does not by itself make the system validated or compliant.** Actual use in regulated environments requires documented procedures, risk assessment, validation evidence (e.g. GAMP 5) and regulatory review (e.g. 21 CFR Part 11, EU GMP Annex 11, ALCOA+, GDPR/NAFDAC where applicable). Use immutable audit trails, controlled e-signatures, versioned documents, MFA, encryption, backups/DR, segregation of duties and validated change management in production.

@@ -6,6 +6,7 @@ require_module_access('quality');
 $config = app_config(); $pageTitle = 'QMS - Deviations'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int)($_POST['id'] ?? 0);
     $workflow = $_POST['workflow'] ?? '';
@@ -83,11 +84,11 @@ $list = api_request('GET', '/quality/deviations/', null, $token); $rows = api_li
       <?php else: foreach($rows as $r): $record = htmlspecialchars((string)json_encode($r, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8'); ?><tr>
         <td><code><?php echo htmlspecialchars($r['deviation_number']??''); ?></code></td>
         <td><div class="fw-semibold"><?php echo htmlspecialchars($r['title']??''); ?></div><div class="small text-muted text-truncate" style="max-width:260px"><?php echo htmlspecialchars($r['description']??''); ?></div></td>
-        <td><?php echo htmlspecialchars($r['department']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['department']??'—'); ?></td>
         <td><span class="badge <?php $s=$r['severity']??''; echo $s==='critical'?'text-bg-danger':($s==='major'?'text-bg-warning':'text-bg-secondary'); ?>"><?php echo htmlspecialchars($s); ?></span></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['due_date']??'â€”'); ?></td>
-        <td><?php echo htmlspecialchars($r['reported_by_name']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['due_date']??'—'); ?></td>
+        <td><?php echo htmlspecialchars($r['reported_by_name']??'—'); ?></td>
         <td class="text-nowrap">
           <button type="button" class="edit-row btn btn-sm btn-outline-primary" data-record="<?php echo $record; ?>">Edit</button>
           <?php if (($r['status']??'') === 'open'): ?><form method="post" class="d-inline"><?php echo csrf_field(); ?><input type="hidden" name="workflow" value="submit"><input type="hidden" name="id" value="<?php echo (int)($r['id']??0); ?>"><button type="submit" class="btn btn-sm btn-outline-success">Submit</button></form><?php endif; ?>

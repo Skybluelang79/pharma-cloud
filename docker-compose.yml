@@ -4,11 +4,11 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-pharmacloud}
       POSTGRES_USER: ${POSTGRES_USER:-pharmacloud}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pharmacloud} -d ${POSTGRES_DB:-pharmacloud}"]
       interval: 10s
@@ -18,7 +18,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
 
@@ -26,26 +26,54 @@ services:
     image: minio/minio:latest
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
     volumes:
       - minio_data:/data
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-pharmacloud-docs}
+      HOME: /tmp
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"; do
+          sleep 2
+        done
+        mc mb --ignore-existing "local/$${S3_BUCKET_NAME}"
+    restart: "no"
 
   backend:
-    build:
+    build: &backend-build
       context: ./backend
       dockerfile: ../infrastructure/docker/Dockerfile.backend
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./backend:/app
-    env_file:
-      - ./backend/.env
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-pharmacloud}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-pharmacloud}
+    env_file: &backend-env-file
+      - path: ./backend/.env
+        required: false
+    environment: &backend-environment
+      DATABASE_URL: postgres://${POSTGRES_USER:-pharmacloud}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-pharmacloud}
       REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,frontend}
+      USE_S3_STORAGE: ${USE_S3_STORAGE:-False}
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-pharmacloud-docs}
     ports:
       - "8000:8000"
     depends_on:
@@ -53,17 +81,59 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      minio:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    build: *backend-build
+    command: celery -A config worker -l info
+    volumes:
+      - ./backend:/app
+    env_file: *backend-env-file
+    environment: *backend-environment
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      backend:
+        condition: service_healthy
+
+  beat:
+    build: *backend-build
+    command: celery -A config beat -l info
+    volumes:
+      - ./backend:/app
+    env_file: *backend-env-file
+    environment: *backend-environment
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      backend:
+        condition: service_healthy
 
   frontend:
     build:
       context: ./frontend
       dockerfile: ../infrastructure/docker/Dockerfile.frontend
+    environment:
+      API_BASE_URL: http://backend:8000/api
+      API_ALLOW_INSECURE: "true"
     volumes:
       - ./frontend:/var/www/html
     ports:
       - "8080:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:

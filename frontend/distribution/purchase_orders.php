@@ -6,6 +6,7 @@ require_module_access('distribution');
 $config = app_config(); $pageTitle = 'Distribution - Purchase Orders'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'po_number' => trim($_POST['po_number'] ?? ''),
         'supplier' => $_POST['supplier'] ?? null,
@@ -54,8 +55,8 @@ $supplierList = api_list($suppliers); $rows = api_list($list);
       <?php else: foreach($rows as $r): ?><tr>
         <td><code><?php echo htmlspecialchars($r['po_number']??''); ?></code></td><td><?php echo htmlspecialchars($r['supplier_name']??(string)($r['supplier']??'')); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['order_date']??'â€”'); ?></td><td><?php echo htmlspecialchars($r['expected_delivery_date']??'â€”'); ?></td>
-        <td><?php echo ($r['total_amount']??'')!==''?htmlspecialchars(($r['currency']??'').' '.(string)$r['total_amount']):'â€”'; ?></td>
+        <td><?php echo htmlspecialchars($r['order_date']??'—'); ?></td><td><?php echo htmlspecialchars($r['expected_delivery_date']??'—'); ?></td>
+        <td><?php echo ($r['total_amount']??'')!==''?htmlspecialchars(($r['currency']??'').' '.(string)$r['total_amount']):'—'; ?></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>
   </div>

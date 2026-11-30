@@ -20,5 +20,7 @@ class AuditEventSerializer(serializers.ModelSerializer):
             "user_agent",
             "status_code",
             "created_at",
+            "signature",
+            "previous_signature",
         ]
         read_only_fields = fields

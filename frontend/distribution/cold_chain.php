@@ -6,6 +6,7 @@ require_module_access('distribution');
 $config = app_config(); $pageTitle = 'Distribution - Cold Chain Logs'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'shipment' => $_POST['shipment'] ?? null,
         'recorded_at' => $_POST['recorded_at'] ?: null,
@@ -40,7 +41,7 @@ $shipmentList = api_list($shipments); $rows = api_list($list);
         <?php echo csrf_field(); ?>
         <div class="mb-2"><label class="form-label">Shipment *</label><select name="shipment" class="form-select form-select-sm" required><option value="">Select shipment</option><?php foreach($shipmentList as $s): ?><option value="<?php echo htmlspecialchars((string)$s['id']); ?>"><?php echo htmlspecialchars(($s['shipment_number']??'').' '.(!empty($s['requires_cold_chain'])?'[CC]':'')); ?></option><?php endforeach; ?></select></div>
         <div class="mb-2"><label class="form-label">Recorded at *</label><input type="datetime-local" name="recorded_at" class="form-control form-control-sm" required></div>
-        <div class="row g-2"><div class="col-6 mb-2"><label class="form-label">Temp (Â°C) *</label><input type="number" step="0.01" name="temperature_c" class="form-control form-control-sm" required></div><div class="col-6 mb-2"><label class="form-label">Humidity (%)</label><input type="number" step="0.01" name="humidity_percent" class="form-control form-control-sm"></div></div>
+        <div class="row g-2"><div class="col-6 mb-2"><label class="form-label">Temp (°C) *</label><input type="number" step="0.01" name="temperature_c" class="form-control form-control-sm" required></div><div class="col-6 mb-2"><label class="form-label">Humidity (%)</label><input type="number" step="0.01" name="humidity_percent" class="form-control form-control-sm"></div></div>
         <div class="mb-2"><label class="form-label">Location</label><input name="location" class="form-control form-control-sm"></div>
         <div class="mb-2"><div class="form-check"><input class="form-check-input" type="checkbox" name="within_range" id="wr" checked><label class="form-check-label" for="wr">Within range</label></div></div>
         <div class="mb-3"><label class="form-label">Notes</label><textarea name="notes" class="form-control form-control-sm" rows="2"></textarea></div>
@@ -48,13 +49,13 @@ $shipmentList = api_list($shipments); $rows = api_list($list);
       </form>
     </div></div></div>
     <div class="col-lg-8"><div class="card"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
-      <thead><tr><th>Shipment</th><th>Recorded at</th><th>Temp (Â°C)</th><th>Humidity</th><th>Location</th><th>In range</th></tr></thead><tbody>
+      <thead><tr><th>Shipment</th><th>Recorded at</th><th>Temp (°C)</th><th>Humidity</th><th>Location</th><th>In range</th></tr></thead><tbody>
       <?php if(!$rows): ?><tr><td colspan="6" class="text-muted p-3"><?php echo $list['ok']?'No logs found.':'Unable to load.'; ?></td></tr>
       <?php else: foreach($rows as $r): ?><tr>
         <td><code><?php echo htmlspecialchars($r['shipment_number']??(string)($r['shipment']??'')); ?></code></td>
         <td><?php echo htmlspecialchars($r['recorded_at']??''); ?></td>
-        <td><?php echo htmlspecialchars((string)($r['temperature_c']??'')); ?></td><td><?php echo ($r['humidity_percent']??null)!==null?htmlspecialchars((string)$r['humidity_percent']):'â€”'; ?></td>
-        <td><?php echo htmlspecialchars($r['location']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars((string)($r['temperature_c']??'')); ?></td><td><?php echo ($r['humidity_percent']??null)!==null?htmlspecialchars((string)$r['humidity_percent']):'—'; ?></td>
+        <td><?php echo htmlspecialchars($r['location']??'—'); ?></td>
         <td><?php echo !empty($r['within_range'])?'<span class="badge text-bg-success">Yes</span>':'<span class="badge text-bg-danger">Excursion</span>'; ?></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>

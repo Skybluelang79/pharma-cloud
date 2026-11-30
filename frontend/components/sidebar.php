@@ -14,7 +14,13 @@ $modules = [
 ];
 $current = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
 $currentSection = null;
+$readOnlyUser = function_exists('is_read_only_user') && is_read_only_user();
 ?>
+<?php if ($readOnlyUser): ?>
+  <style>
+    form[method="post"]:not([action="/logout.php"]), .edit-row, .reset-create { display: none !important; }
+  </style>
+<?php endif; ?>
 <aside id="appSidebar" class="sidebar d-flex flex-column p-3">
   <a href="/dashboard.php" class="sidebar-brand mb-3">
     <img src="/assets/img/logo.svg" alt="Pharma Cloud">
@@ -43,5 +49,6 @@ $currentSection = null;
     <?php if (function_exists('user_primary_role') && user_primary_role()): ?>
       <div class="small text-info mt-1">Role: <?php echo htmlspecialchars(user_primary_role()); ?></div>
     <?php endif; ?>
+    <?php if ($readOnlyUser): ?><div class="small text-warning mt-1">Read-only access</div><?php endif; ?>
   </div>
 </aside>

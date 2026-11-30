@@ -6,6 +6,7 @@ require_module_access('clinical');
 $config = app_config(); $pageTitle = 'Clinical - Studies'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'study_id' => trim($_POST['study_id'] ?? ''),
         'title' => trim($_POST['title'] ?? ''),
@@ -60,7 +61,7 @@ $list = api_request('GET', '/clinical/studies/', null, $token); $rows = api_list
       <?php else: foreach($rows as $r): ?><tr>
         <td><code><?php echo htmlspecialchars($r['study_id']??''); ?></code></td><td><?php echo htmlspecialchars($r['title']??''); ?></td>
         <td><?php echo htmlspecialchars($r['phase']??''); ?></td><td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['sponsor']??'â€”'); ?></td><td class="small"><?php echo htmlspecialchars(($r['start_date']??'â€”').' â†’ '.($r['end_date']??'â€”')); ?></td>
+        <td><?php echo htmlspecialchars($r['sponsor']??'—'); ?></td><td class="small"><?php echo htmlspecialchars(($r['start_date']??'—').' → '.($r['end_date']??'—')); ?></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>
   </div>

@@ -1,5 +1,8 @@
+import ipaddress
 import json
 import logging
+
+from django.conf import settings
 
 from .models import AuditEvent
 
@@ -19,8 +22,27 @@ SENSITIVE_KEYS = {
     "secret",
     "api_key",
     "authorization",
+    "notes",
+    "note",
+    "description",
+    "comments",
+    "comment",
+    "message",
+    "phone",
+    "email",
+    "address",
 }
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+SENSITIVE_READ_MODULES = {
+    "clinical",
+    "documents",
+    "crm",
+    "audit",
+    "distribution",
+    "quality",
+    "regulatory",
+}
 
 
 class AuditMiddleware:
@@ -28,13 +50,24 @@ class AuditMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        response = self.get_response(request)
-        if request.method.upper() in MUTATING_METHODS:
+        response = None
+        try:
+            response = self.get_response(request)
+            return response
+        except Exception as exc:
+            if response is None:
+                response = getattr(exc, "response", None)
+            raise
+        finally:
             try:
                 self.record(request, response)
             except Exception:
-                logger.exception("Failed to write audit event")
-        return response
+                logger.critical("Failed to write audit event", exc_info=True)
+                if (
+                    getattr(settings, "AUDIT_FAIL_CLOSED", False)
+                    and request.method.upper() in MUTATING_METHODS
+                ):
+                    raise
 
     @staticmethod
     def sanitize(value):
@@ -67,10 +100,24 @@ class AuditMiddleware:
 
     @staticmethod
     def client_ip(request):
-        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        if forwarded:
-            return forwarded.split(",")[0].strip()[:45]
-        return request.META.get("REMOTE_ADDR")
+        remote = request.META.get("REMOTE_ADDR", "") or ""
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "") or ""
+        trusted_ips = getattr(settings, "TRUSTED_PROXY_IPS", [])
+        trusted = False
+        if remote:
+            try:
+                trusted = ipaddress.ip_address(remote.split("%", 1)[0]).is_loopback
+            except ValueError:
+                trusted = False
+            if remote in trusted_ips:
+                trusted = True
+        candidate = forwarded.split(",")[0].strip() if trusted and forwarded else remote
+        if not candidate:
+            return None
+        try:
+            return str(ipaddress.ip_address(candidate.split("%", 1)[0]))
+        except ValueError:
+            return None
 
     def record(self, request, response):
         parts = [part for part in request.path.split("/") if part]
@@ -84,20 +131,26 @@ class AuditMiddleware:
                 entity_id = parts[3]
         else:
             module = parts[0] if parts else ""
-        if module in ("audit", "notifications"):
+
+        method = request.method.upper()
+        read_method = method in SAFE_METHODS
+        if not (
+            method in MUTATING_METHODS
+            or (read_method and module in SENSITIVE_READ_MODULES)
+        ):
             return
+        action = "READ" if read_method else method
 
         user = getattr(request, "user", None)
         actor = user if user and getattr(user, "is_authenticated", False) else None
-
         AuditEvent.objects.create(
             actor=actor,
             actor_username=getattr(actor, "username", "") or "anonymous",
-            action=request.method.upper(),
+            action=action,
             module=module[:64],
             entity_type=entity_type[:100],
             entity_id=entity_id[:64],
-            summary=f"{request.method.upper()} {request.path}"[:255],
+            summary=f"{method} {request.path}"[:255],
             changes=self.payload(request),
             ip_address=self.client_ip(request),
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],

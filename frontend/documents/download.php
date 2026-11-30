@@ -20,12 +20,22 @@ if (!$resp['ok']) {
     exit;
 }
 
-$contentType = str_replace(["\r", "\n"], '', (string) ($resp['content_type'] ?? 'application/octet-stream'));
-$disposition = str_replace(["\r", "\n"], '', (string) ($resp['content_disposition'] ?? 'attachment'));
+$upstreamType = strtolower(trim(explode(';', str_replace(["\r", "\n"], '', (string) ($resp['content_type'] ?? '')))[0]));
+$safeTypes = [
+    'application/pdf' => 'application/pdf',
+    'application/msword' => 'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel' => 'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'image/png' => 'image/png',
+    'image/jpeg' => 'image/jpeg',
+    'text/plain' => 'text/plain; charset=UTF-8',
+];
+$contentType = $safeTypes[$upstreamType] ?? 'application/octet-stream';
 $body = (string) ($resp['data'] ?? '');
 
 header('Content-Type: ' . $contentType);
-header('Content-Disposition: ' . $disposition);
+header('Content-Disposition: attachment');
 header('Content-Length: ' . strlen($body));
 header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');

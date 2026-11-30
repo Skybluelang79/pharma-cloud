@@ -2,6 +2,7 @@
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from apps.accounts.permissions import ModuleRolePermission
+from apps.organizations.workflow import ImmutableRecordMixin
 from rest_framework.response import Response
 
 from .models import CAPA, ChangeControl, Deviation, QualityInspection
@@ -31,9 +32,10 @@ def index(request):
     )
 
 
-class DeviationViewSet(viewsets.ModelViewSet):
+class DeviationViewSet(ImmutableRecordMixin, viewsets.ModelViewSet):
     queryset = Deviation.objects.select_related("organization", "product", "batch", "reported_by", "assigned_to").all()
     serializer_class = DeviationSerializer
+    immutable_states = ("closed", "approved", "rejected")
     permission_classes = [IsAuthenticated, ModuleRolePermission]
     module_name = "quality"
 
@@ -56,9 +58,10 @@ class DeviationViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(deviation).data)
 
 
-class CAPAViewSet(viewsets.ModelViewSet):
+class CAPAViewSet(ImmutableRecordMixin, viewsets.ModelViewSet):
     queryset = CAPA.objects.select_related("organization", "deviation", "owner").all()
     serializer_class = CAPASerializer
+    immutable_states = ("closed", "approved", "cancelled")
     permission_classes = [IsAuthenticated, ModuleRolePermission]
     module_name = "quality"
 
@@ -81,9 +84,10 @@ class CAPAViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(capa).data)
 
 
-class ChangeControlViewSet(viewsets.ModelViewSet):
+class ChangeControlViewSet(ImmutableRecordMixin, viewsets.ModelViewSet):
     queryset = ChangeControl.objects.select_related("organization", "requested_by", "approved_by").all()
     serializer_class = ChangeControlSerializer
+    immutable_states = ("approved", "implemented", "closed", "rejected")
     permission_classes = [IsAuthenticated, ModuleRolePermission]
     module_name = "quality"
 
@@ -111,9 +115,11 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(change).data)
 
 
-class QualityInspectionViewSet(viewsets.ModelViewSet):
+class QualityInspectionViewSet(ImmutableRecordMixin, viewsets.ModelViewSet):
     queryset = QualityInspection.objects.select_related("organization", "product", "batch", "inspector").all()
     serializer_class = QualityInspectionSerializer
+    immutable_states = ("pass", "fail", "conditional")
+    state_field = "result"
     permission_classes = [IsAuthenticated, ModuleRolePermission]
     module_name = "quality"
 

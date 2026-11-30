@@ -6,10 +6,20 @@ require_module_access('inventory');
 
 header('Content-Type: application/json; charset=utf-8');
 
-$barcode = trim($_GET['barcode'] ?? '');
+function barcode_json($value): string
+{
+    try {
+        return json_encode($value, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        http_response_code(502);
+        return '{"detail":"Response encoding failed."}';
+    }
+}
+
+$barcode = trim((string) $_GET['barcode'] ?? '');
 if ($barcode === '') {
     http_response_code(400);
-    echo json_encode(['detail' => 'Barcode is required.']);
+    echo barcode_json(['detail' => 'Barcode is required.']);
     exit;
 }
 
@@ -17,8 +27,8 @@ $resp = api_request('GET', '/inventory/products/by-barcode/?barcode=' . rawurlen
 if (!$resp['ok']) {
     $status = $resp['status'] >= 400 && $resp['status'] < 600 ? $resp['status'] : 502;
     http_response_code($status);
-    echo json_encode(['detail' => $resp['error'] ?: 'Lookup failed.']);
+    echo barcode_json(['detail' => $resp['error'] ?: 'Lookup failed.']);
     exit;
 }
 
-echo json_encode($resp['data']);
+echo barcode_json($resp['data']);

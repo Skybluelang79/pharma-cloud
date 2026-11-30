@@ -1,11 +1,14 @@
 import os
+from datetime import timedelta
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 try:
     from dotenv import load_dotenv
-    load_dotenv(BASE_DIR / ".env", override=True)
+    load_dotenv(BASE_DIR / ".env", override=False)
 except Exception:
     pass
 
@@ -26,9 +29,59 @@ def env_list(name, default=""):
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+DJANGO_ENV = env("DJANGO_ENV", "development")
+IS_PRODUCTION = DJANGO_ENV.lower() == "production"
+
 SECRET_KEY = env("DJANGO_SECRET_KEY", "insecure-dev-key-change-me")
-DEBUG = env_bool("DJANGO_DEBUG", True)
+DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+TRUSTED_PROXY_IPS = env_list("TRUSTED_PROXY_IPS", "")
+
+
+def _is_placeholder_secret(value):
+    lowered = value.lower()
+    return any(
+        marker in lowered
+        for marker in (
+            "change-me",
+            "changeme",
+            "change_me",
+            "insecure",
+            "placeholder",
+            "your-secret-key",
+            "dev-key",
+        )
+    )
+
+
+if IS_PRODUCTION:
+    if not SECRET_KEY or len(SECRET_KEY) < 32 or _is_placeholder_secret(SECRET_KEY):
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY must be a non-placeholder value of at least 32 characters in production."
+        )
+    local_hosts = {"localhost", "127.0.0.1", "::1", "testserver"}
+    if (
+        not ALLOWED_HOSTS
+        or any(host == "*" or host.startswith(".") for host in ALLOWED_HOSTS)
+        or all(host.lower() in local_hosts for host in ALLOWED_HOSTS)
+    ):
+        raise ImproperlyConfigured(
+            "DJANGO_ALLOWED_HOSTS must contain a real host and no wildcards in production."
+        )
+    DEBUG = False
+
+SECURE_SSL_REDIRECT = IS_PRODUCTION
+SECURE_HSTS_SECONDS = 31536000 if IS_PRODUCTION else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = IS_PRODUCTION
+SECURE_HSTS_PRELOAD = IS_PRODUCTION
+SESSION_COOKIE_SECURE = IS_PRODUCTION
+CSRF_COOKIE_SECURE = IS_PRODUCTION
+SECURE_CONTENT_TYPE_NOSNIFF = IS_PRODUCTION
+SECURE_PROXY_SSL_HEADER = (
+    ("HTTP_X_FORWARDED_PROTO", "https") if IS_PRODUCTION else None
+)
+AUDIT_FAIL_CLOSED = True if IS_PRODUCTION else env_bool("AUDIT_FAIL_CLOSED", False)
+ALLOW_PUBLIC_REGISTRATION = env_bool("ALLOW_PUBLIC_REGISTRATION", not IS_PRODUCTION)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -157,18 +210,26 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_CLASSES": ["apps.accounts.throttles.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": "10/min",
+        "register": "5/hour",
+    },
 }
 
 SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 }
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Pharma Cloud API",
     "DESCRIPTION": "Pharmaceutical management platform API (inventory, quality, regulatory, manufacturing, clinical, distribution, documents, CRM).",
     "VERSION": "0.1.0",
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
 }
 
 CORS_ALLOWED_ORIGINS = env_list(
@@ -207,7 +268,7 @@ if USE_S3_STORAGE:
     AWS_STORAGE_BUCKET_NAME = env("S3_BUCKET_NAME", "pharmacloud-docs")
     AWS_S3_ENDPOINT_URL = env("S3_ENDPOINT_URL", None)
     AWS_S3_REGION_NAME = env("S3_REGION_NAME", "us-east-1")
-    AWS_S3_USE_SSL = env_bool("S3_USE_SSL", False)
+    AWS_S3_USE_SSL = env_bool("S3_USE_SSL", True)
     AWS_DEFAULT_ACL = None
     AWS_S3_FILE_OVERWRITE = False
 else:

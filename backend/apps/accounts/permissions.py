@@ -31,7 +31,7 @@ class ModuleRolePermission(BasePermission):
         if module is None:
             module = getattr(view, "basename", None)
         if not module:
-            return bool(request.user and request.user.is_authenticated)
+            return False
         return has_module_access(request.user, module, request.method)
 
 
@@ -43,7 +43,7 @@ class IsAdminOrCompanyAdmin(BasePermission):
         user = request.user
         if not user or not user.is_authenticated:
             return False
-        if user.is_superuser or user.is_staff:
+        if user.is_superuser:
             return True
         roles = set(get_user_role_names(user))
         return "Super Admin" in roles or "Company Admin" in roles

@@ -6,6 +6,7 @@ require_module_access('manufacturing');
 $config = app_config(); $pageTitle = 'Manufacturing - Batch Manufacturing Records'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int)($_POST['id'] ?? 0);
     $workflow = $_POST['workflow'] ?? '';
@@ -86,10 +87,10 @@ $prodList = api_list($products); $batchList = api_list($batches); $orderList = a
       <?php if(!$rows): ?><tr><td colspan="7" class="text-muted p-3"><?php echo $bmrs['ok']?'No BMRs found.':'Unable to load.'; ?></td></tr>
       <?php else: foreach($rows as $r): $record = htmlspecialchars((string)json_encode($r, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8'); ?><tr>
         <td><code><?php echo htmlspecialchars($r['bmr_number']??''); ?></code></td><td><?php echo htmlspecialchars($r['product_name']??''); ?></td>
-        <td><?php echo htmlspecialchars($r['manufacturing_date']??'â€”'); ?></td>
-        <td><?php echo htmlspecialchars(($r['batch_size']??'â€”').' / '.($r['yield_quantity']??'â€”')); ?></td>
+        <td><?php echo htmlspecialchars($r['manufacturing_date']??'—'); ?></td>
+        <td><?php echo htmlspecialchars(($r['batch_size']??'—').' / '.($r['yield_quantity']??'—')); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['prepared_by_name']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['prepared_by_name']??'—'); ?></td>
         <td class="text-nowrap">
           <button type="button" class="edit-row btn btn-sm btn-outline-primary" data-record="<?php echo $record; ?>">Edit</button>
           <?php if (in_array(($r['status']??''), ['draft', 'in_progress'], true)): ?><form method="post" class="d-inline"><?php echo csrf_field(); ?><input type="hidden" name="workflow" value="review"><input type="hidden" name="id" value="<?php echo (int)($r['id']??0); ?>"><button type="submit" class="btn btn-sm btn-outline-info">Review</button></form><?php endif; ?>

@@ -1,6 +1,8 @@
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.organizations.workflow import ensure_distinct_actor
+
 DEVIATION_TRANSITIONS = {
     "submit": ("open", "investigation"),
     "review": ("investigation", "pending_approval"),
@@ -33,6 +35,8 @@ def _transition(instance, action, transitions, label):
 
 def transition_deviation(deviation, action, user=None):
     _transition(deviation, action, DEVIATION_TRANSITIONS, "deviation")
+    if action in ("review", "close"):
+        ensure_distinct_actor(deviation, user, ("reported_by",))
     if action == "review" and deviation.assigned_to_id is None and user is not None and user.is_authenticated:
         deviation.assigned_to = user
     if action == "close":
@@ -43,6 +47,8 @@ def transition_deviation(deviation, action, user=None):
 
 def transition_capa(capa, action, user=None):
     _transition(capa, action, CAPA_TRANSITIONS, "CAPA")
+    if action in ("approve", "close"):
+        ensure_distinct_actor(capa, user, ("owner",))
     if action == "submit" and capa.owner_id is None and user is not None and user.is_authenticated:
         capa.owner = user
     if action == "close":
@@ -53,6 +59,10 @@ def transition_capa(capa, action, user=None):
 
 def transition_change_control(change, action, user=None):
     _transition(change, action, CHANGE_CONTROL_TRANSITIONS, "change control")
+    if action in ("approve", "reject", "complete"):
+        ensure_distinct_actor(change, user, ("requested_by",))
+    if action == "complete":
+        ensure_distinct_actor(change, user, ("approved_by",))
     if action == "approve" and user is not None and user.is_authenticated:
         change.approved_by = user
     if action == "complete" and change.implementation_date is None:

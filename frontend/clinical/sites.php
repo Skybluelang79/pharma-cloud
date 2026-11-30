@@ -6,6 +6,7 @@ require_module_access('clinical');
 $config = app_config(); $pageTitle = 'Clinical - Research Sites'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'study' => $_POST['study'] ?? null,
         'site_number' => trim($_POST['site_number'] ?? ''),
@@ -58,7 +59,7 @@ $studyList = api_list($studies); $rows = api_list($list);
         <td><?php echo htmlspecialchars($r['study_title']??(string)($r['study']??'')); ?></td><td><code><?php echo htmlspecialchars($r['site_number']??''); ?></code></td>
         <td><div><?php echo htmlspecialchars($r['name']??''); ?></div><div class="small text-muted"><?php echo htmlspecialchars($r['institution']??''); ?></div></td>
         <td><?php echo htmlspecialchars(trim(($r['city']??'').(($r['country']??'')?', '.($r['country']??''):''),', ')); ?></td>
-        <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td><td><?php echo htmlspecialchars($r['activation_date']??'â€”'); ?></td>
+        <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td><td><?php echo htmlspecialchars($r['activation_date']??'—'); ?></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>
   </div>

@@ -6,6 +6,7 @@ require_module_access('clinical');
 $config = app_config(); $pageTitle = 'Clinical - Adverse Events'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'study' => $_POST['study'] ?? null,
         'site' => $_POST['site'] ?: null,
@@ -64,7 +65,7 @@ $studyList = api_list($studies); $rows = api_list($list);
         <td><span class="badge <?php echo ($sev==='severe'||$sev==='life_threatening'||$sev==='fatal')?'text-bg-danger':($sev==='moderate'?'text-bg-warning':'text-bg-secondary'); ?>"><?php echo htmlspecialchars($sev); ?></span></td>
         <td><?php echo htmlspecialchars($r['seriousness']??''); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['onset_date']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['onset_date']??'—'); ?></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>
   </div>

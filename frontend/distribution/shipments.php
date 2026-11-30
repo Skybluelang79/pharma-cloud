@@ -6,6 +6,7 @@ require_module_access('distribution');
 $config = app_config(); $pageTitle = 'Distribution - Shipments'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'shipment_number' => trim($_POST['shipment_number'] ?? ''),
         'purchase_order' => $_POST['purchase_order'] ?: null,
@@ -61,11 +62,11 @@ $poList = api_list($pos); $supplierList = api_list($suppliers); $rows = api_list
       <?php if(!$rows): ?><tr><td colspan="6" class="text-muted p-3"><?php echo $list['ok']?'No shipments found.':'Unable to load.'; ?></td></tr>
       <?php else: foreach($rows as $r): ?><tr>
         <td><code><?php echo htmlspecialchars($r['shipment_number']??''); ?></code><div class="small text-muted"><?php echo htmlspecialchars($r['tracking_number']??''); ?></div></td>
-        <td><div><?php echo htmlspecialchars($r['po_number']??'â€”'); ?></div><div class="small text-muted"><?php echo htmlspecialchars($r['supplier_name']??''); ?></div></td>
-        <td class="small"><?php echo htmlspecialchars(($r['origin']??'').' â†’ '.($r['destination']??'')); ?></td>
-        <td><?php echo htmlspecialchars($r['carrier']??'â€”'); ?></td>
+        <td><div><?php echo htmlspecialchars($r['po_number']??'—'); ?></div><div class="small text-muted"><?php echo htmlspecialchars($r['supplier_name']??''); ?></div></td>
+        <td class="small"><?php echo htmlspecialchars(($r['origin']??'').' → '.($r['destination']??'')); ?></td>
+        <td><?php echo htmlspecialchars($r['carrier']??'—'); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo !empty($r['requires_cold_chain'])?'<span class="badge text-bg-info">Yes</span>':'â€”'; ?></td>
+        <td><?php echo !empty($r['requires_cold_chain'])?'<span class="badge text-bg-info">Yes</span>':'—'; ?></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>
   </div>

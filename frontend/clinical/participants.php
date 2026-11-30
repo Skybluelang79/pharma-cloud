@@ -6,6 +6,7 @@ require_module_access('clinical');
 $config = app_config(); $pageTitle = 'Clinical - Participants'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $payload = [
         'study' => $_POST['study'] ?? null,
         'site' => $_POST['site'] ?: null,
@@ -54,9 +55,9 @@ $studyList = api_list($studies); $siteList = api_list($sites); $rows = api_list(
       <?php if(!$rows): ?><tr><td colspan="6" class="text-muted p-3"><?php echo $list['ok']?'No participants found.':'Unable to load.'; ?></td></tr>
       <?php else: foreach($rows as $r): ?><tr>
         <td><code><?php echo htmlspecialchars($r['participant_id']??''); ?></code> <?php if(!empty($r['initials'])): ?><span class="small text-muted">(<?php echo htmlspecialchars($r['initials']); ?>)</span><?php endif; ?></td>
-        <td><?php echo htmlspecialchars($r['study_title']??(string)($r['study']??'')); ?></td><td><?php echo htmlspecialchars($r['site_name']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['study_title']??(string)($r['study']??'')); ?></td><td><?php echo htmlspecialchars($r['site_name']??'—'); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['enrollment_date']??'â€”'); ?></td><td><?php echo htmlspecialchars($r['completion_date']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['enrollment_date']??'—'); ?></td><td><?php echo htmlspecialchars($r['completion_date']??'—'); ?></td>
       </tr><?php endforeach; endif; ?>
       </tbody></table></div></div></div>
   </div>

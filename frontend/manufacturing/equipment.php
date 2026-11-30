@@ -6,6 +6,7 @@ require_module_access('manufacturing');
 $config = app_config(); $pageTitle = 'Manufacturing - Equipment'; $token = $_SESSION['access_token'] ?? null;
 $message = null; $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_write_access();
     $action = $_POST['action'] ?? 'create';
     $id = (int)($_POST['id'] ?? 0);
     if ($action === 'delete') {
@@ -69,9 +70,9 @@ $list = api_request('GET', '/manufacturing/equipment/', null, $token); $rows = a
       <?php if(!$rows): ?><tr><td colspan="8" class="text-muted p-3"><?php echo $list['ok']?'No equipment found.':'Unable to load.'; ?></td></tr>
       <?php else: foreach($rows as $r): $record = htmlspecialchars((string)json_encode($r, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8'); ?><tr>
         <td><code><?php echo htmlspecialchars($r['equipment_code']??''); ?></code></td><td><?php echo htmlspecialchars($r['name']??''); ?></td>
-        <td><?php echo htmlspecialchars($r['equipment_type']??'â€”'); ?></td><td><?php echo htmlspecialchars($r['location']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['equipment_type']??'—'); ?></td><td><?php echo htmlspecialchars($r['location']??'—'); ?></td>
         <td><span class="badge text-bg-light border"><?php echo htmlspecialchars($r['status']??''); ?></span></td>
-        <td><?php echo htmlspecialchars($r['next_maintenance_date']??'â€”'); ?></td><td><?php echo htmlspecialchars($r['calibration_due_date']??'â€”'); ?></td>
+        <td><?php echo htmlspecialchars($r['next_maintenance_date']??'—'); ?></td><td><?php echo htmlspecialchars($r['calibration_due_date']??'—'); ?></td>
         <td class="text-nowrap">
           <button type="button" class="edit-row btn btn-sm btn-outline-primary" data-record="<?php echo $record; ?>">Edit</button>
           <form method="post" class="d-inline" onsubmit="return confirm('Delete this equipment?');"><?php echo csrf_field(); ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?php echo (int)($r['id']??0); ?>"><button type="submit" class="btn btn-sm btn-outline-danger">Delete</button></form>

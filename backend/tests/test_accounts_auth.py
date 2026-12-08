@@ -1,4 +1,6 @@
 from django.contrib.auth import get_user_model
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 
 def test_token_obtain_and_me(auth_client, pharmacist_user):
@@ -115,3 +117,78 @@ def test_register_creates_viewer_account(anonymous_client, db):
     anonymous_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens.json()['access']}")
     me = anonymous_client.get("/api/accounts/me/")
     assert "Viewer" in me.json()["roles"]
+
+
+def test_password_reset_request_and_confirm(anonymous_client, auth_client, user_factory, settings):
+    settings.DEBUG = True
+    user = user_factory(
+        username="reset.user@example.com",
+        email="reset.user@example.com",
+    )
+    _, tokens = auth_client(user)
+
+    requested = anonymous_client.post(
+        "/api/accounts/password-reset/",
+        {"email": user.email},
+        format="json",
+    )
+
+    assert requested.status_code == 200
+    payload = requested.json()
+    assert payload["uid"]
+    assert payload["token"]
+    assert payload["reset_url"].startswith("/reset_password.php?")
+
+    confirmed = anonymous_client.post(
+        "/api/accounts/password-reset/confirm/",
+        {"uid": payload["uid"], "token": payload["token"], "password": "ResetPass123!"},
+        format="json",
+    )
+
+    assert confirmed.status_code == 200
+    user.refresh_from_db()
+    assert user.check_password("ResetPass123!")
+
+    revoked = anonymous_client.post(
+        "/api/accounts/token/refresh/",
+        {"refresh": tokens["refresh"]},
+        format="json",
+    )
+    assert revoked.status_code == 401
+
+
+def test_password_reset_confirm_rejects_invalid_token(anonymous_client, user_factory):
+    user = user_factory(
+        username="reset.invalid@example.com",
+        email="reset.invalid@example.com",
+        password="OldPass123!",
+    )
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+
+    confirmed = anonymous_client.post(
+        "/api/accounts/password-reset/confirm/",
+        {"uid": uid, "token": "invalid-token", "password": "ResetPass123!"},
+        format="json",
+    )
+
+    assert confirmed.status_code == 400
+    user.refresh_from_db()
+    assert user.check_password("OldPass123!")
+
+
+def test_password_reset_endpoint_is_rate_limited(anonymous_client):
+    for _ in range(3):
+        allowed = anonymous_client.post(
+            "/api/accounts/password-reset/",
+            {"email": ""},
+            format="json",
+        )
+        assert allowed.status_code == 200
+
+    blocked = anonymous_client.post(
+        "/api/accounts/password-reset/",
+        {"email": ""},
+        format="json",
+    )
+
+    assert blocked.status_code == 429

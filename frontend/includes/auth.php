@@ -215,6 +215,8 @@ function can_access_module(string $module): bool
         'crm' => ['Super Admin', 'Company Admin', 'Sales Representative', 'Viewer'],
         'audit' => ['Super Admin', 'Company Admin', 'Auditor', 'Viewer'],
         'notifications' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor','Viewer'],
+        'support' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor','Viewer'],
+        'ai' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Viewer'],
         'dashboard' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor','Viewer'],
     ];
     $allowed = $access[$module] ?? [];

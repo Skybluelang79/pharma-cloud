@@ -48,6 +48,8 @@ python manage.py runserver 8000
 
 Host-side API base URL (development): `http://localhost:8000/api/`. This is plain HTTP; HTTPS requires a TLS-terminating reverse proxy, which is not included.
 
+Password reset email uses the `EMAIL_*` settings in `.env`. With `DJANGO_DEBUG=True` the API returns the reset link directly and the UI shows a development link; with `DEBUG` off you must configure `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `FRONTEND_URL` or reset requests are accepted but no email is delivered (the failure is logged server-side).
+
 Run the test suite from `backend/`:
 
 ```bash
@@ -123,10 +125,15 @@ export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 export MINIO_ROOT_USER=pharmacloud-minio
 export MINIO_ROOT_PASSWORD="$(openssl rand -hex 24)"
 export DJANGO_SECRET_KEY="$(openssl rand -hex 32)"
+# Optional: configure SMTP so password-reset emails are delivered.
+export EMAIL_HOST=smtp.example.com
+export EMAIL_HOST_USER=your-smtp-user
+export EMAIL_HOST_PASSWORD=your-smtp-password
+export DEFAULT_FROM_EMAIL=no-reply@pharma.example.com
 bash deploy/oracle-cloud/setup.sh
 ```
 
-The script installs Docker if needed, clones or updates `main` in `/opt/pharma-cloud`, writes the ignored `.env` files, starts `docker-compose.yml` plus `deploy/oracle-cloud/docker-compose.prod.yml`, then runs migrations and `collectstatic`. `SECURE_SSL_REDIRECT=False` is set because Caddy terminates TLS; secure cookies, HSTS and production validation remain enabled. Oracle may reclaim idle instances, and free Arm capacity is not guaranteed in every region.
+The script installs Docker if needed, clones or updates `main` in `/opt/pharma-cloud`, writes the ignored `.env` files, starts `docker-compose.yml` plus `deploy/oracle-cloud/docker-compose.prod.yml`, then runs migrations and `collectstatic`. `FRONTEND_URL` is written as `https://$DOMAIN` so reset links point at the public site, and the `EMAIL_*` block is only written when `EMAIL_HOST` is set. `SECURE_SSL_REDIRECT=False` is set because Caddy terminates TLS; secure cookies, HSTS and production validation remain enabled. Oracle may reclaim idle instances, and free Arm capacity is not guaranteed in every region.
 
 ## Free deployment: Render
 
@@ -136,8 +143,20 @@ The script installs Docker if needed, clones or updates `main` in `/opt/pharma-c
 - `API_BASE_URL`: `https://pharma-cloud-api.onrender.com/api`
 - `S3_ENDPOINT_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`: an S3-compatible provider (for example Cloudflare R2 free tier)
 - `S3_REGION_NAME`: `auto` for R2, or the provider region
+- `DEFAULT_FROM_EMAIL`, `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`: an SMTP provider used to deliver password-reset mail (`EMAIL_PORT` and `EMAIL_USE_TLS` default to `587` and `True`, and `FRONTEND_URL` is derived from the UI service automatically)
 
 Render free web services sleep after 15 minutes idle and wake in about a minute. Free Postgres expires after 30 days and free services have no persistent disk. Workers and cron jobs are paid, so the Blueprint omits the Celery worker and beat. After the first deploy, run `python manage.py migrate --noinput` from the Render Shell whenever migrations change. `SECURE_SSL_REDIRECT=False` is set because Render terminates TLS.
+
+## Deployment: Hugging Face Spaces (Docker)
+
+Hugging Face Spaces (https://huggingface.co/spaces) can host the **Django API** as a single Docker container (public HTTP port `7860`). This project is a multi-service stack, so one Space cannot run PostgreSQL, Redis, MinIO, Celery, and the PHP UI together.
+
+- Use `deploy/huggingface/Dockerfile` (build context = repo root) and Space metadata `sdk: docker`, `app_port: 7860` (see `deploy/huggingface/README.md`).
+- Provide external managed services via Space Secrets/Variables: `DATABASE_URL` (Postgres), optional `REDIS_URL`/S3 (`S3_*`), `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS=<space>.hf.space`, `CORS_ALLOWED_ORIGINS=https://<frontend-domain>`, `FRONTEND_URL`.
+- Host the PHP frontend separately and set `API_BASE_URL=https://<your-space>.hf.space/api`.
+- Space containers are ephemeral (no persistent local disk) and run as non-root UID `1000`; keep state in external DB/S3. Run migrations against the external DB.
+
+For any future Hugging Face model/inference integration, store `HF_TOKEN` as a backend secret and call the Inference API server-side; never expose tokens in browser code.
 
 ## API and authentication
 
@@ -148,7 +167,9 @@ Top-level routes from `backend/config/urls.py`:
 - `/api/accounts/`, `/api/organizations/`, `/api/inventory/`, `/api/quality/`, `/api/regulatory/`, `/api/manufacturing/`, `/api/clinical/`, `/api/distribution/`, `/api/documents/`, `/api/crm/`, `/api/audit/`, `/api/notifications/`
 - `/admin/` (Django admin)
 
-Account routes include `POST /api/accounts/register/`, `POST /api/accounts/token/`, `POST /api/accounts/token/refresh/`, `POST /api/accounts/token/verify/`, `POST /api/accounts/logout/`, `GET /api/accounts/me/`, `GET /api/accounts/roles/` and `/api/accounts/users/`.
+Account routes include `POST /api/accounts/register/`, `POST /api/accounts/password-reset/`, `POST /api/accounts/password-reset/confirm/`, `POST /api/accounts/token/`, `POST /api/accounts/token/refresh/`, `POST /api/accounts/token/verify/`, `POST /api/accounts/logout/`, `GET /api/accounts/me/`, `GET /api/accounts/roles/` and `/api/accounts/users/`.
+
+The web UI exposes the reset flow at `/forgot_password.php` and `/reset_password.php`. Reset tokens expire after `PASSWORD_RESET_TIMEOUT` and are single-use; a successful reset also blacklists the user's outstanding refresh tokens (existing access tokens remain valid until they expire, up to 15 minutes).
 
 Authentication is JWT-only (Bearer tokens). OAuth2/OIDC is not implemented. API traffic is HTTP in development; put a TLS-terminating reverse proxy in front of it for HTTPS.
 

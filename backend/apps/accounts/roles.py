@@ -58,6 +58,8 @@ MODULE_ACCESS = {
     "crm": [SUPER_ADMIN, COMPANY_ADMIN, SALES_REPRESENTATIVE, VIEWER],
     "audit": [SUPER_ADMIN, COMPANY_ADMIN, AUDITOR],
     "notifications": [role for role in ALL_ROLES if role != AUDITOR],
+    "support": [role for role in ALL_ROLES if role != AUDITOR],
+    "ai": [role for role in ALL_ROLES if role != AUDITOR],
 }
 
 READ_ONLY_ROLES = {AUDITOR, VIEWER}

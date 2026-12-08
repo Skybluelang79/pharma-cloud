@@ -109,6 +109,8 @@ INSTALLED_APPS = [
     "apps.crm",
     "apps.audit",
     "apps.notifications",
+    "apps.support",
+    "apps.ai",
 ]
 
 MIDDLEWARE = [
@@ -214,6 +216,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "auth": "10/min",
         "register": "5/hour",
+        "password_reset": "3/hour",
     },
 }
 
@@ -236,6 +239,14 @@ CORS_ALLOWED_ORIGINS = env_list(
     "CORS_ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080"
 )
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
+FRONTEND_URL = env("FRONTEND_URL", "http://localhost:8080")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "no-reply@pharmacloud.local")
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(env("EMAIL_PORT", "25"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 
 # Cache / Redis
 REDIS_URL = env("REDIS_URL", "redis://localhost:6379/0")
@@ -255,6 +266,11 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
+
+# AI assistant (OpenAI-compatible API; works with OpenAI/HF router-compatible endpoints)
+AI_API_KEY = env("AI_API_KEY", env("HF_TOKEN", ""))
+AI_API_BASE_URL = env("AI_API_BASE_URL", "https://api.openai.com/v1")
+AI_MODEL = env("AI_MODEL", "gpt-4o-mini")
 
 # File/object storage (MinIO/S3)
 USE_S3_STORAGE = env_bool("USE_S3_STORAGE", False)

@@ -11,6 +11,8 @@ $modules = [
   ['section' => 'Intelligence', 'href' => '/crm/', 'label' => 'CRM & Sales', 'icon' => 'bi-people', 'module' => 'crm'],
   ['section' => 'Intelligence', 'href' => '/audit/', 'label' => 'Audit', 'icon' => 'bi-journal-check', 'module' => 'audit'],
   ['section' => 'Intelligence', 'href' => '/notifications/', 'label' => 'Notifications', 'icon' => 'bi-bell', 'module' => 'notifications'],
+  ['section' => 'Assist', 'href' => '/support/', 'label' => 'Support Chat', 'icon' => 'bi-chat-dots', 'module' => 'support'],
+  ['section' => 'Assist', 'href' => '/ai/', 'label' => 'AI Assistant', 'icon' => 'bi-robot', 'module' => 'ai'],
 ];
 $current = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
 $currentSection = null;

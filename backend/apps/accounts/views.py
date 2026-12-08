@@ -1,10 +1,21 @@
-﻿from django.conf import settings
+﻿import binascii
+import logging
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.utils import timezone
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_scope
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView, TokenVerifyView
 
@@ -13,6 +24,13 @@ from .roles import ALL_ROLES, SUPER_ADMIN, is_super_admin
 from .serializers import RegisterSerializer, RoleSerializer, UserRoleUpdateSerializer, UserSerializer
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
+
+
+def _revoke_user_tokens(user):
+    outstanding = OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now())
+    for token in outstanding:
+        BlacklistedToken.objects.get_or_create(token=token)
 
 ROLE_DESCRIPTIONS = {
     "Super Admin": "Entire platform configuration",
@@ -44,7 +62,7 @@ class ThrottledTokenVerifyView(TokenVerifyView):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def index(request):
-    return Response({"app": "accounts", "status": "ready", "endpoints": ["/register/", "/token/", "/token/refresh/", "/me/", "/roles/", "/users/"]})
+    return Response({"app": "accounts", "status": "ready", "endpoints": ["/register/", "/password-reset/", "/password-reset/confirm/", "/token/", "/token/refresh/", "/me/", "/roles/", "/users/"]})
 
 
 @api_view(["POST"])
@@ -64,6 +82,73 @@ def register(request):
             status=status.HTTP_201_CREATED,
         )
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_scope("password_reset")
+def password_reset_request(request):
+    email = str(request.data.get("email", "")).strip()
+    users = User.objects.filter(email__iexact=email, is_active=True) if email else User.objects.none()
+    response_body = {
+        "detail": "If an account exists for that email, a password reset link has been sent."
+    }
+    for user in users:
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+        reset_path = f"/reset_password.php?uid={uid}&token={token}"
+        reset_url = f"{settings.FRONTEND_URL.rstrip('/')}{reset_path}"
+        if settings.DEBUG:
+            response_body["uid"] = uid
+            response_body["token"] = token
+            response_body["reset_url"] = reset_path
+            continue
+        try:
+            send_mail(
+                "Reset your Pharma Cloud password",
+                f"Use this link to reset your password: {reset_url}\n\nIf you did not request it, ignore this email.",
+                settings.DEFAULT_FROM_EMAIL,
+                [user.email],
+                fail_silently=False,
+            )
+        except Exception:
+            logger.exception("Password reset email failed for user id %s", user.pk)
+    return Response(response_body)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_scope("password_reset")
+def password_reset_confirm(request):
+    uid = request.data.get("uid")
+    token = request.data.get("token")
+    password = request.data.get("password")
+    try:
+        user_id = force_str(urlsafe_base64_decode(uid))
+        user = User.objects.get(pk=user_id, is_active=True)
+    except (TypeError, ValueError, OverflowError, binascii.Error, User.DoesNotExist):
+        return Response(
+            {"detail": "Invalid or expired password reset link."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not isinstance(token, str) or not default_token_generator.check_token(user, token):
+        return Response(
+            {"detail": "Invalid or expired password reset link."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not isinstance(password, str) or not password:
+        return Response(
+            {"password": ["A new password is required."]},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as exc:
+        return Response({"password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    _revoke_user_tokens(user)
+    return Response({"detail": "Password reset successfully."})
 
 
 @api_view(["GET"])

@@ -25,6 +25,8 @@ $moduleLabels = [
     'crm' => 'CRM',
     'audit' => 'Audit',
     'notifications' => 'Notifications',
+    'support' => 'Support Chat',
+    'ai' => 'AI Assistant',
     'search.php' => 'Search',
     'profile.php' => 'Profile',
 ];

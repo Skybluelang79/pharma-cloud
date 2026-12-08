@@ -1,0 +1,21 @@
+FROM python:3.12-slim AS base
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY requirements/base.txt /app/requirements/base.txt
+RUN pip install --no-cache-dir -r /app/requirements/base.txt
+
+COPY . /app
+
+EXPOSE 8000
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+
+FROM base AS production
+
+COPY requirements/prod.txt /app/requirements/prod.txt
+RUN pip install --no-cache-dir -r /app/requirements/prod.txt
+
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]

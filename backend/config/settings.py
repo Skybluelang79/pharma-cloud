@@ -271,6 +271,8 @@ CELERY_TIMEZONE = TIME_ZONE
 AI_API_KEY = env("AI_API_KEY", env("HF_TOKEN", ""))
 AI_API_BASE_URL = env("AI_API_BASE_URL", "https://api.openai.com/v1")
 AI_MODEL = env("AI_MODEL", "gpt-4o-mini")
+AI_TIMEOUT = int(env("AI_TIMEOUT", "20") or "20")
+AI_MAX_TOKENS = int(env("AI_MAX_TOKENS", "600") or "600")
 
 # File/object storage (MinIO/S3)
 USE_S3_STORAGE = env_bool("USE_S3_STORAGE", False)

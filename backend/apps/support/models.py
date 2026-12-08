@@ -23,7 +23,7 @@ class ChatThread(models.Model):
 
 
 class ChatMessage(models.Model):
-    SENDER_CHOICES = [("user", "User"), ("staff", "Staff"), ("system", "System")]
+    SENDER_CHOICES = [("user", "User"), ("ai", "AI assistant"), ("staff", "Staff"), ("system", "System")]
 
     thread = models.ForeignKey(ChatThread, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="support_messages")

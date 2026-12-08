@@ -64,8 +64,11 @@ if ($activeId > 0) {
 <?php include __DIR__ . '/../components/header.php'; ?>
 <main class="content container-fluid">
   <div class="d-flex justify-content-between align-items-center mb-3">
-    <div><h2 class="h4 mb-1">AI Assistant</h2><p class="text-muted mb-0">Get guided help for Pharma Cloud workflows. Uses configured AI API key when available; otherwise falls back to built-in guidance.</p></div>
-    <a class="btn btn-sm btn-outline-secondary" href="/ai/"><i class="bi bi-plus-lg me-1"></i>New chat</a>
+    <div><h2 class="h4 mb-1">AI Assistant</h2><p class="text-muted mb-0">Guided answers with read-only inventory lookups. Uses your configured AI provider when available, otherwise built-in guidance.</p></div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-warning" href="/support/"><i class="bi bi-person-up me-1"></i>Talk to a human</a>
+      <a class="btn btn-sm btn-outline-secondary" href="/ai/"><i class="bi bi-plus-lg me-1"></i>New chat</a>
+    </div>
   </div>
   <?php if ($error): ?><div class="alert alert-danger py-2"><?php echo h($error); ?></div><?php endif; ?>
   <div class="ai-layout">
@@ -99,7 +102,7 @@ if ($activeId > 0) {
         </div>
         <?php if (!is_read_only_user()): ?>
           <div class="ai-suggestions d-flex flex-wrap gap-2 mt-3">
-            <?php foreach (['How do I record a stock receipt?','What should a deviation report include?','How can I prepare for an audit?'] as $s): ?>
+            <?php foreach (['What is currently low on stock?','Which batches expire in the next 30 days?','How do I record a stock receipt?','What should a deviation report include?','How can I prepare for an audit?'] as $s): ?>
               <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('aiMessage').value=<?php echo json_encode($s); ?>;document.getElementById('aiMessage').focus();"><?php echo h($s); ?></button>
             <?php endforeach; ?>
           </div>

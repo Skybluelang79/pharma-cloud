@@ -12,10 +12,16 @@ RUN apt-get update \
         nginx \
         php-fpm \
         php-curl \
+        php-mbstring \
         supervisor \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && if [ ! -x /usr/sbin/php-fpm ]; then \
+        ln -sf "$(ls /usr/sbin/php-fpm* | head -n1)" /usr/sbin/php-fpm; \
+    fi
 
-RUN useradd -m -u 1000 user
+RUN useradd -m -u 1000 user \
+    && mkdir -p /tmp/nginx/client_body /tmp/nginx/proxy /tmp/nginx/fastcgi /tmp/nginx/uwsgi /tmp/nginx/scgi /tmp/php-sessions \
+    && chown -R user:user /tmp/nginx /tmp/php-sessions
 
 WORKDIR /app
 
@@ -32,9 +38,10 @@ COPY deploy/huggingface/php-fpm-pool.conf /opt/pharma/php-fpm-pool.conf
 COPY deploy/huggingface/supervisord.conf /opt/pharma/supervisord.conf
 COPY deploy/huggingface/entrypoint.sh /opt/pharma/entrypoint.sh
 
-RUN chmod +x /opt/pharma/entrypoint.sh \
+RUN sed -i 's/\r$//' /etc/nginx/nginx.conf /opt/pharma/*.conf /opt/pharma/entrypoint.sh \
+    && chmod +x /opt/pharma/entrypoint.sh \
     && mkdir -p /app/staticfiles /app/media \
-    && chown -R user:user /app /var/www/html /opt/pharma
+    && chown -R user:user /app /var/www/html /opt/pharma /tmp/php-sessions
 
 USER user
 EXPOSE 7860

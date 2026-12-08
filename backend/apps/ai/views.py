@@ -35,9 +35,9 @@ def chat(request):
     if conversation is None:
         conversation = AIConversation.objects.create(user=request.user, title=message[:80])
 
-    AIMessage.objects.create(conversation=conversation, role="user", content=message[:4000])
     history = list(conversation.messages.order_by("created_at").values("role", "content"))
-    reply, mode = generate_assistant_reply(message, history)
+    AIMessage.objects.create(conversation=conversation, role="user", content=message[:4000])
+    reply, mode = generate_assistant_reply(message, history, user=request.user)
     assistant_msg = AIMessage.objects.create(conversation=conversation, role="assistant", content=reply)
     conversation.updated_at = timezone.now()
     if not conversation.title:

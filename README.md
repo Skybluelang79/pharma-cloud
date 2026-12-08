@@ -69,7 +69,7 @@ cd frontend
 php -S localhost:8080
 ```
 
-Open `http://localhost:8080`.
+Open `http://localhost:8080`. The public landing page is served at `/` (canvas particle network plus a Three.js hero); signed-in users continue to `/dashboard.php`.
 
 ## Docker (development)
 
@@ -149,14 +149,15 @@ Render free web services sleep after 15 minutes idle and wake in about a minute.
 
 ## Deployment: Hugging Face Spaces (Docker)
 
-Hugging Face Spaces (https://huggingface.co/spaces) can host the **Django API** as a single Docker container (public HTTP port `7860`). This project is a multi-service stack, so one Space cannot run PostgreSQL, Redis, MinIO, Celery, and the PHP UI together.
+`deploy/huggingface/Dockerfile` builds an **all-in-one** Space container: nginx + PHP-FPM UI + gunicorn/Django API on public port `7860`, supervised by supervisord. The PHP UI calls the API through the container loopback at `http://127.0.0.1:8000/api`.
 
-- Use `deploy/huggingface/Dockerfile` (build context = repo root) and Space metadata `sdk: docker`, `app_port: 7860` (see `deploy/huggingface/README.md`).
-- Provide external managed services via Space Secrets/Variables: `DATABASE_URL` (Postgres), optional `REDIS_URL`/S3 (`S3_*`), `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS=<space>.hf.space`, `CORS_ALLOWED_ORIGINS=https://<frontend-domain>`, `FRONTEND_URL`.
-- Host the PHP frontend separately and set `API_BASE_URL=https://<your-space>.hf.space/api`.
-- Space containers are ephemeral (no persistent local disk) and run as non-root UID `1000`; keep state in external DB/S3. Run migrations against the external DB.
+- Copy `deploy/huggingface/Dockerfile` to the Space repository root (build context = repo root); use Space metadata `sdk: docker`, `app_port: 7860`.
+- Required: `DJANGO_ENV=production`, `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS=<space>.hf.space,127.0.0.1,localhost`, `CORS_ALLOWED_ORIGINS=https://<space>.hf.space`, and **`SECURE_SSL_REDIRECT=False`** (Hugging Face terminates TLS and the loopback API call is HTTP).
+- Quick demo: `DB_ENGINE=django.db.backends.sqlite3` (ephemeral). Persistent: `DATABASE_URL` to a managed PostgreSQL database.
+- Optional AI: `AI_API_KEY` (or `HF_TOKEN`), `AI_API_BASE_URL`, `AI_MODEL`; see `backend/.env.example`.
+- The Space disk is ephemeral: use S3 (`USE_S3_STORAGE=True`) for uploads and external Redis/Celery for background jobs.
 
-For any future Hugging Face model/inference integration, store `HF_TOKEN` as a backend secret and call the Inference API server-side; never expose tokens in browser code.
+`deploy/huggingface/README.md` covers the full variable list, optional superuser bootstrap and a local smoke test.
 
 ## API and authentication
 
@@ -164,7 +165,7 @@ Top-level routes from `backend/config/urls.py`:
 
 - `GET /api/health/`
 - `GET /api/schema/`, `GET /api/docs/`
-- `/api/accounts/`, `/api/organizations/`, `/api/inventory/`, `/api/quality/`, `/api/regulatory/`, `/api/manufacturing/`, `/api/clinical/`, `/api/distribution/`, `/api/documents/`, `/api/crm/`, `/api/audit/`, `/api/notifications/`
+- `/api/accounts/`, `/api/organizations/`, `/api/inventory/`, `/api/quality/`, `/api/regulatory/`, `/api/manufacturing/`, `/api/clinical/`, `/api/distribution/`, `/api/documents/`, `/api/crm/`, `/api/audit/`, `/api/notifications/`, `/api/support/`, `/api/ai/`
 - `/admin/` (Django admin)
 
 Account routes include `POST /api/accounts/register/`, `POST /api/accounts/password-reset/`, `POST /api/accounts/password-reset/confirm/`, `POST /api/accounts/token/`, `POST /api/accounts/token/refresh/`, `POST /api/accounts/token/verify/`, `POST /api/accounts/logout/`, `GET /api/accounts/me/`, `GET /api/accounts/roles/` and `/api/accounts/users/`.
@@ -184,7 +185,14 @@ Authentication is JWT-only (Bearer tokens). OAuth2/OIDC is not implemented. API 
 7. **Document Management**: records, versions, approvals and training.
 8. **CRM & Sales**: accounts, HCPs, catalogs and analytics.
 
-Cross-cutting: accounts/roles, organizations, audit and notifications.
+Cross-cutting: accounts/roles, organizations, audit, notifications, AI assistant and support chat.
+
+## AI assistant and support chat
+
+- `/ai/` is a standalone AI assistant; `/support/` is an AI-first support chat with human escalation.
+- The assistant uses an OpenAI-compatible endpoint (`AI_API_BASE_URL`, `AI_MODEL`, and `AI_API_KEY` or `HF_TOKEN`). Without configuration it falls back to built-in guidance instead of failing.
+- It performs read-only inventory lookups (for example low stock and batches expiring within 30 days) using the requesting user's module permissions; it cannot create or modify records.
+- Users can choose **Talk to a human** to pause the assistant; staff can claim the conversation and reply. New messages arrive by REST polling through `/support/feed.php` (no WebSockets).
 
 ## Known limitations
 

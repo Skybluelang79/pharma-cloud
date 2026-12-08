@@ -1,4 +1,13 @@
-﻿# Hugging Face Spaces (Docker) deployment
+﻿---
+title: Pharma Cloud
+emoji: 💊
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+---
+
+# Hugging Face Spaces (Docker) deployment
 
 `deploy/huggingface/Dockerfile` builds a **single all-in-one container** for a Hugging Face Docker Space:
 

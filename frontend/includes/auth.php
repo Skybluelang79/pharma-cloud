@@ -213,9 +213,9 @@ function can_access_module(string $module): bool
         'distribution' => ['Super Admin', 'Company Admin', 'Warehouse Manager', 'Viewer'],
         'documents' => ['Super Admin', 'Company Admin', 'Quality Manager', 'Regulatory Officer', 'Production Manager', 'Viewer'],
         'crm' => ['Super Admin', 'Company Admin', 'Sales Representative', 'Viewer'],
-        'audit' => ['Super Admin', 'Company Admin', 'Auditor', 'Viewer'],
-        'notifications' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor','Viewer'],
-        'support' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor','Viewer'],
+        'audit' => ['Super Admin', 'Company Admin', 'Auditor'],
+        'notifications' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Viewer'],
+        'support' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Viewer'],
         'ai' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Viewer'],
         'dashboard' => ['Super Admin','Company Admin','Pharmacist','Quality Manager','Regulatory Officer','Production Manager','Warehouse Manager','Clinical Researcher','Sales Representative','Auditor','Viewer'],
     ];

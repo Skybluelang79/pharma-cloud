@@ -50,6 +50,17 @@ class AuditMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        # Snapshot the JSON body *before* the view runs. Reading request.body here
+        # is safe (Django caches it and resets the stream), whereas reading it in
+        # the finally block after a DRF parser consumed the stream raises
+        # RawPostDataException. Multipart/form payloads are read from the cached
+        # request.POST later instead of the raw body.
+        precomputed_payload = None
+        try:
+            precomputed_payload = self.snapshot_payload(request)
+        except Exception:
+            logger.warning("Failed to snapshot audit payload", exc_info=True)
+
         response = None
         try:
             response = self.get_response(request)
@@ -60,7 +71,7 @@ class AuditMiddleware:
             raise
         finally:
             try:
-                self.record(request, response)
+                self.record(request, response, precomputed_payload)
             except Exception:
                 logger.critical("Failed to write audit event", exc_info=True)
                 if (
@@ -68,6 +79,18 @@ class AuditMiddleware:
                     and request.method.upper() in MUTATING_METHODS
                 ):
                     raise
+
+    @staticmethod
+    def snapshot_payload(request):
+        if request.content_type != "application/json":
+            return None
+        try:
+            parsed = json.loads(request.body or b"{}")
+        except (ValueError, TypeError):
+            return {}
+        if not isinstance(parsed, dict):
+            return {}
+        return AuditMiddleware.sanitize(parsed)
 
     @staticmethod
     def sanitize(value):
@@ -84,18 +107,14 @@ class AuditMiddleware:
         return str(value)[:200]
 
     @staticmethod
-    def payload(request):
-        data = {}
+    def payload(request, precomputed=None):
+        if precomputed is not None:
+            return precomputed
         if request.content_type == "application/json":
-            try:
-                parsed = json.loads(request.body or b"{}")
-                if isinstance(parsed, dict):
-                    data = parsed
-            except (ValueError, TypeError):
-                data = {}
-        else:
-            values = {key: request.POST.getlist(key) for key in request.POST}
-            data = {key: item[0] if len(item) == 1 else item for key, item in values.items()}
+            # Snapshotting happens before the view; never re-read the stream here.
+            return {}
+        values = {key: request.POST.getlist(key) for key in request.POST}
+        data = {key: item[0] if len(item) == 1 else item for key, item in values.items()}
         return AuditMiddleware.sanitize(data)
 
     @staticmethod
@@ -119,7 +138,7 @@ class AuditMiddleware:
         except ValueError:
             return None
 
-    def record(self, request, response):
+    def record(self, request, response, precomputed_payload=None):
         parts = [part for part in request.path.split("/") if part]
         module = ""
         entity_type = ""
@@ -151,7 +170,7 @@ class AuditMiddleware:
             entity_type=entity_type[:100],
             entity_id=entity_id[:64],
             summary=f"{method} {request.path}"[:255],
-            changes=self.payload(request),
+            changes=self.payload(request, precomputed_payload),
             ip_address=self.client_ip(request),
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
             status_code=getattr(response, "status_code", None),

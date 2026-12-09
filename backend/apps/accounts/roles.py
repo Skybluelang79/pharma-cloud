@@ -104,12 +104,12 @@ def has_module_access(user, module, method="GET"):
     role_set = set(get_user_role_names(user))
     if not role_set:
         return False
+    module_roles = set(MODULE_ACCESS.get(module, []))
     safe_method = method.upper() in ("GET", "HEAD", "OPTIONS")
-    read_only_roles = role_set.intersection(READ_ONLY_ROLES)
-    if read_only_roles:
-        if not safe_method:
-            return False
-        return any(
-            role in MODULE_ACCESS.get(module, []) for role in read_only_roles
-        )
-    return any(r in MODULE_ACCESS.get(module, []) for r in role_set)
+    if safe_method:
+        # Any role that lists the module may read it, including read-only roles.
+        return bool(role_set & module_roles)
+    # Read-only roles (Auditor, Viewer) never grant write access, but they must
+    # not override write roles held alongside them (e.g. Viewer + Pharmacist).
+    write_roles = role_set - READ_ONLY_ROLES
+    return bool(write_roles & module_roles)

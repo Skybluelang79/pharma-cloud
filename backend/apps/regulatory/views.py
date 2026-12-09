@@ -1,7 +1,7 @@
 ﻿from datetime import timedelta
 
 from django.utils import timezone
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from apps.accounts.permissions import ModuleRolePermission
@@ -87,7 +87,13 @@ class DrugLicenseViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="expiring")
     def expiring(self, request):
-        days = int(request.query_params.get("days", 60))
+        try:
+            days = int(request.query_params.get("days", 60))
+        except (TypeError, ValueError):
+            return Response(
+                {"days": ["days must be an integer."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         cutoff = timezone.localdate() + timedelta(days=max(days, 0))
         qs = self.get_queryset().filter(expiry_date__isnull=False, expiry_date__lte=cutoff, status__in=["active", "pending"])
         return Response({"days": days, "count": qs.count(), "results": self.get_serializer(qs, many=True).data})

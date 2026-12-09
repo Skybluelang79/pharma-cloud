@@ -38,7 +38,7 @@ pip install -r requirements/dev.txt
 cp .env.example .env
 ```
 
-Replace every placeholder secret in `backend/.env` before using it. For a quick local database without PostgreSQL, set `DB_ENGINE=django.db.backends.sqlite3` in `.env`. Then:
+Replace every placeholder secret in `backend/.env` before using it. `DJANGO_ENV` fails closed: if it is unset and `DJANGO_DEBUG` is not enabled, the app runs with production hardening, so `DJANGO_SECRET_KEY` must be a strong non-placeholder value and `DJANGO_ALLOWED_HOSTS` must list a real host. Set `DJANGO_ENV=development` (the template does) for local work. For a quick local database without PostgreSQL, set `DB_ENGINE=django.db.backends.sqlite3` in `.env`. Then:
 
 ```bash
 python manage.py migrate

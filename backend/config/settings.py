@@ -1,4 +1,5 @@
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -29,7 +30,18 @@ def env_list(name, default=""):
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-DJANGO_ENV = env("DJANGO_ENV", "development")
+# Fail closed: unless a deployment explicitly opts into development (or is
+# clearly local because DEBUG is on / it is the test suite), assume production
+# so the hardening checks below always run. This prevents a forgotten
+# DJANGO_ENV from silently serving with an insecure secret and open registration.
+_DJANGO_ENV_RAW = (env("DJANGO_ENV") or "").strip()
+_RUNNING_TESTS = "pytest" in sys.modules
+if _DJANGO_ENV_RAW:
+    DJANGO_ENV = _DJANGO_ENV_RAW
+elif _RUNNING_TESTS or env_bool("DJANGO_DEBUG", False):
+    DJANGO_ENV = "development"
+else:
+    DJANGO_ENV = "production"
 IS_PRODUCTION = DJANGO_ENV.lower() == "production"
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", "insecure-dev-key-change-me")

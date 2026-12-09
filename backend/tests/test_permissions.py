@@ -38,6 +38,29 @@ def test_pharmacist_can_post_inventory_product(pharmacist_client):
     assert response.status_code == 201
 
 
+def test_viewer_cannot_post_inventory_product(auth_client, user_factory):
+    client, _ = auth_client(user_factory(role="Viewer"))
+
+    response = client.post("/api/inventory/products/", product_payload(), format="json")
+
+    assert response.status_code == 403
+
+
+def test_combined_viewer_and_pharmacist_keeps_write_access(auth_client, user_factory):
+    client, _ = auth_client(user_factory(role=["Viewer", "Pharmacist"]))
+
+    response = client.post("/api/inventory/products/", product_payload(), format="json")
+
+    assert response.status_code == 201
+
+
+def test_auditor_with_write_role_keeps_both_access(auth_client, user_factory):
+    client, _ = auth_client(user_factory(role=["Auditor", "Pharmacist"]))
+
+    assert client.post("/api/inventory/products/", product_payload(), format="json").status_code == 201
+    assert client.get("/api/audit/events/").status_code == 200
+
+
 @pytest.mark.parametrize(
     "path",
     [
